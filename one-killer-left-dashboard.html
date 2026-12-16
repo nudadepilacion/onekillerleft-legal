@@ -143,7 +143,7 @@
 
 <div class="header">
   <h1>ONE KILLER LEFT — Jugadores en vivo</h1>
-  <div class="status-pill"><span class="dot-small"></span> Conectado en tiempo real</div>
+  <div class="status-pill"><span class="dot-small"></span> Conectado en tiempo real · <a href="one-killer-left-estadisticas.html" style="color:#338ced">Ver estadísticas →</a></div>
 </div>
 
 <div id="errorBox" class="error"></div>
@@ -151,7 +151,7 @@
 <div class="stats">
   <div class="stat-card online">
     <div class="value" id="onlineCount">–</div>
-    <div class="label">Jugando ahora (últimos 5 min)</div>
+    <div class="label">Jugando ahora (últimos 2 min)</div>
   </div>
   <div class="stat-card">
     <div class="value" id="dayCount">–</div>
@@ -223,7 +223,7 @@
   // Un jugador solo cuenta como "en línea" si la app dice online:true Y ha dado señales
   // hace poco. Si la app se cierra de golpe (iOS la mata, pierde conexión), a veces
   // nunca escribe online:false y se quedaría "jugando" para siempre.
-  const ONLINE_WINDOW_MS = 5 * 60 * 1000;   // 5 minutos
+  const ONLINE_WINDOW_MS = 2 * 60 * 1000;   // 2 minutos (la app avisa cada 25 s)
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   function isOnline(v) {

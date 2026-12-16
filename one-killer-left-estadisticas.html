@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ONE KILLER LEFT — Estadísticas de jugadores</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #0f1115; --surface: #1a1d24; --surface-2: #20242d; --border: #2a2e37;
+    --text: #e6e8eb; --text-2: #9aa0a6; --series-1: #338ced; --good: #34a853; --bad: #f28b82;
+  }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
+  a { color: var(--series-1); }
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  h2 { font-size: 15px; margin: 32px 0 4px; font-weight: 600; }
+  .sub { color: var(--text-2); font-size: 12.5px; margin: 0 0 14px; line-height: 1.5; max-width: 820px; }
+  button { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: var(--series-1); }
+  .meta { color: var(--text-2); font-size: 12px; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; min-width: 150px; }
+  .card .value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .label { font-size: 12px; color: var(--text-2); margin-top: 4px; line-height: 1.35; }
+  .card .bench { font-size: 11px; color: var(--text-2); margin-top: 6px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--text-2); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  .uid { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--text-2); }
+  .empty { color: var(--text-2); font-size: 13px; padding: 18px 4px; }
+  .bar-track { position: relative; background: var(--surface-2); border-radius: 4px; height: 22px; min-width: 160px; }
+  .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series-1); border-radius: 0 4px 4px 0; }
+  .progress { display: inline-block; width: 90px; height: 8px; background: var(--surface-2); border-radius: 4px; vertical-align: middle; margin-right: 8px; position: relative; overflow: hidden; }
+  .progress > span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series-1); border-radius: 0 4px 4px 0; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; background: var(--surface-2); color: var(--text-2); }
+  .pill.on { background: rgba(52,168,83,.15); color: var(--good); }
+  #chart { width: 100%; height: 200px; display: block; }
+  .tooltip { position: fixed; pointer-events: none; background: #000c; border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px; display: none; z-index: 10; }
+  .error { background: rgba(217,48,37,.12); border: 1px solid rgba(217,48,37,.4); color: var(--bad); padding: 12px 16px; border-radius: 8px; margin: 12px 0; font-size: 13px; display: none; }
+  details summary { cursor: pointer; color: var(--text-2); font-size: 12.5px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>ONE KILLER LEFT — Estadísticas de jugadores</h1>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span class="meta" id="updatedAt">Cargando…</span>
+    <button id="refreshBtn">Actualizar</button>
+    <a href="one-killer-left-dashboard.html" class="meta">Ver jugadores en vivo →</a>
+  </div>
+</div>
+<div id="errorBox" class="error"></div>
+
+<h2>Resumen</h2>
+<p class="sub">Calculado con todos los jugadores desde la primera versión con presencia (septiembre 2026). Como de cada jugador antiguo solo se sabe el primer y el último día, "vuelve" significa que se le vio ese día <em>o más tarde</em>: es una cifra algo optimista.</p>
+<div class="stats" id="summaryCards"></div>
+
+<h2>Instalaciones nuevas por semana</h2>
+<p class="sub">Primera vez que se abrió la app, agrupado por semanas (lunes a domingo). La última semana puede estar incompleta.</p>
+<div class="panel"><svg id="chart" role="img" aria-label="Instalaciones por semana"></svg>
+  <details><summary>Ver como tabla</summary><div id="chartTable"></div></details>
+</div>
+
+<h2>Retención real día a día <span class="meta">(desde la versión con estadísticas)</span></h2>
+<p class="sub">Solo jugadores instalados con la versión nueva, que guarda cada día que entran. Aquí "día 1" significa que abrieron el juego exactamente al día siguiente de instalarlo (el método estándar del sector). Referencias 2026: mediana del sector ~22 % el día 1 y ~4 % el día 7; un buen puzle ronda 30–35 % y 10–15 %.</p>
+<div class="stats" id="classicCards"></div>
+
+<h2>Primera partida (embudo)</h2>
+<p class="sub">De los jugadores nuevos que han abierto la versión nueva, cuántos llegan a cada paso. Si una barra cae mucho respecto a la anterior, ahí es donde se van.</p>
+<div class="panel" id="funnel"></div>
+
+<h2>Modos de juego</h2>
+<p class="sub">Casos empezados, ganados, perdidos y abandonados (salir al menú sin terminar) por cada jugador con la versión nueva. El Caso Imposible no cuenta como abandonado al salir: queda guardado.</p>
+<div class="panel" id="modes"></div>
+
+<h2>Casos Imposibles en curso</h2>
+<p class="sub">Jugadores con un Caso Imposible a medias: cuánto llevan, cuántas sesiones le han dedicado y si usan las notas.</p>
+<div class="panel" id="impossible"></div>
+
+<h2>Jugadores más fieles</h2>
+<p class="sub">Los 50 jugadores con más días distintos jugados.</p>
+<div class="panel" id="loyal"></div>
+
+<h2>Anuncios, compras y otros</h2>
+<p class="sub">Totales de todos los jugadores con la versión nueva.</p>
+<div class="stats" id="counters"></div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyDYCEi67BP08O45pR1UcJEGDAynoD8L_Ik",
+    authDomain: "one-killer-left.firebaseapp.com",
+    databaseURL: "https://one-killer-left-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "one-killer-left",
+    storageBucket: "one-killer-left.firebasestorage.app",
+    messagingSenderId: "716545445147",
+    appId: "1:716545445147:web:ad30a77452de4bc1ee97be",
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  const H = 3600e3, D = 24 * H;
+  const nf = new Intl.NumberFormat('es-ES');
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pct = (a, b) => b > 0 ? Math.round(100 * a / b) + ' %' : '—';
+
+  function installTs(id) {
+    const p = String(id).split('-')[1];
+    const t = p ? parseInt(p, 36) : NaN;
+    return Number.isFinite(t) && t > 1.6e12 ? t : null;
+  }
+  function timeAgo(ts) {
+    if (!ts) return '—';
+    const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (s < 60) return 'hace ' + s + ' s';
+    const m = Math.floor(s / 60); if (m < 60) return 'hace ' + m + ' min';
+    const h = Math.floor(m / 60); if (h < 24) return 'hace ' + h + ' h';
+    return 'hace ' + Math.floor(h / 24) + ' d';
+  }
+  function addDays(iso, n) {
+    const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function card(value, label, bench) {
+    return `<div class="card"><div class="value">${value}</div><div class="label">${label}</div>${bench ? `<div class="bench">${bench}</div>` : ''}</div>`;
+  }
+  function showError(msg) { $('errorBox').textContent = msg; $('errorBox').style.display = 'block'; }
+
+  // ---------- Resumen (presencia: todos los jugadores) ----------
+  function renderSummary(presence) {
+    const now = Date.now();
+    const rows = Object.entries(presence || {}).map(([id, v]) => ({ c: installTs(id), l: v && v.lastSeen })).filter(r => r.c && r.l);
+    const rate = (days) => {
+      const el = rows.filter(r => now - r.c > days * D + D);
+      const ok = el.filter(r => r.l - r.c > days * D - 4 * H);
+      return { ok: ok.length, n: el.length };
+    };
+    const r1 = rate(1), r7 = rate(7), r30 = rate(30);
+    const quick = rows.filter(r => r.l - r.c < 5 * 60e3).length;
+    $('summaryCards').innerHTML = [
+      card(nf.format(rows.length), 'Instalaciones totales'),
+      card(nf.format(rows.filter(r => now - r.l < D).length), 'Activos últimas 24 h'),
+      card(nf.format(rows.filter(r => now - r.l < 7 * D).length), 'Activos últimos 7 días'),
+      card(pct(quick, rows.length), 'Se van en menos de 5 minutos'),
+      card(pct(r1.ok, r1.n), 'Vuelven a partir del día siguiente'),
+      card(pct(r7.ok, r7.n), 'Siguen 7 días después'),
+      card(pct(r30.ok, r30.n), 'Siguen 30 días después'),
+    ].join('');
+    renderWeekly(rows.map(r => r.c));
+  }
+
+  function weekStart(ts) {
+    const d = new Date(ts); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.getTime();
+  }
+  function renderWeekly(installs) {
+    const counts = new Map();
+    installs.forEach(t => { const w = weekStart(t); counts.set(w, (counts.get(w) || 0) + 1); });
+    const weeks = [...counts.keys()].sort((a, b) => a - b);
+    if (!weeks.length) { $('chart').outerHTML = '<div class="empty">Sin datos.</div>'; return; }
+    const all = []; for (let w = weeks[0]; w <= weeks[weeks.length - 1]; w += 7 * D) all.push(weekStart(w + 12 * H));
+    const data = all.map(w => ({ w, n: counts.get(w) || 0 }));
+    const svg = $('chart'), W = svg.clientWidth || 800, Hh = 200, padL = 36, padB = 22, padT = 18;
+    const max = Math.max(...data.map(d => d.n)), step = (W - padL) / data.length, bw = Math.max(4, step - 2);
+    const y = (v) => padT + (Hh - padT - padB) * (1 - v / max);
+    const fmtW = (w) => new Date(w).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+    let s = '';
+    [0, 0.5, 1].forEach(f => { const v = Math.round(max * f); s += `<line x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2e37"/><text x="${padL - 6}" y="${y(v) + 4}" fill="#9aa0a6" font-size="11" text-anchor="end">${v}</text>`; });
+    data.forEach((d, i) => {
+      const x = padL + i * step + 1, top = y(d.n), h = Hh - padB - top;
+      if (h > 0) s += `<path d="M${x},${Hh - padB} V${top + Math.min(4, h)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${Hh - padB} Z" fill="#338ced"/>`;
+      s += `<rect class="hit" x="${padL + i * step}" y="${padT}" width="${step}" height="${Hh - padT - padB}" fill="transparent" data-tip="Semana del ${fmtW(d.w)}: ${d.n} instalaciones"/>`;
+      if (i % Math.ceil(data.length / 8) === 0) s += `<text x="${x + bw / 2}" y="${Hh - 6}" fill="#9aa0a6" font-size="11" text-anchor="middle">${fmtW(d.w)}</text>`;
+    });
+    const last = data[data.length - 1];
+    s += `<text x="${padL + (data.length - 1) * step + bw / 2}" y="${y(last.n) - 5}" fill="#e6e8eb" font-size="11" text-anchor="middle">${last.n}</text>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+    svg.innerHTML = s;
+    const tip = $('tooltip');
+    svg.querySelectorAll('.hit').forEach(r => {
+      r.addEventListener('mousemove', e => { tip.textContent = r.dataset.tip; tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 28) + 'px'; });
+      r.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    });
+    $('chartTable').innerHTML = '<table><tr><th>Semana</th><th class="num">Instalaciones</th></tr>' + data.map(d => `<tr><td>${fmtW(d.w)}</td><td class="num">${d.n}</td></tr>`).join('') + '</table>';
+  }
+
+  // ---------- Datos detallados (players/) ----------
+  function renderPlayers(players) {
+    const list = Object.entries(players || {}).map(([id, v]) => ({ id, ...(v || {}) }));
+    const noData = '<div class="empty">Todavía no hay datos. Aparecerán cuando los jugadores abran la versión con estadísticas (1.0.8 o posterior).</div>';
+    if (!list.length) {
+      ['funnel', 'modes', 'impossible', 'loyal'].forEach(k => $(k).innerHTML = noData);
+      $('classicCards').innerHTML = noData; $('counters').innerHTML = noData;
+      return;
+    }
+
+    // Retención clásica: jugadores cuyo primer día registrado es el de instalación.
+    const cohort = list.filter(p => p.days && p.firstSeen).map(p => {
+      const keys = Object.keys(p.days).sort();
+      return { p, day0: keys[0], keys: new Set(keys) };
+    }).filter(x => x.day0 && Math.abs(new Date(x.day0 + 'T12:00:00').getTime() - x.p.firstSeen) < 1.5 * D);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const classic = (n) => {
+      const el = cohort.filter(x => addDays(x.day0, n) < todayIso);
+      return { ok: el.filter(x => x.keys.has(addDays(x.day0, n))).length, n: el.length };
+    };
+    const c1 = classic(1), c3 = classic(3), c7 = classic(7), c30 = classic(30);
+    $('classicCards').innerHTML = [
+      card(nf.format(cohort.length), 'Jugadores nuevos con datos completos'),
+      card(pct(c1.ok, c1.n), `Día 1 <span class="meta">(${c1.n} posibles)</span>`, 'Sector ~22 % · buen puzle 30–35 %'),
+      card(pct(c3.ok, c3.n), `Día 3 <span class="meta">(${c3.n} posibles)</span>`),
+      card(pct(c7.ok, c7.n), `Día 7 <span class="meta">(${c7.n} posibles)</span>`, 'Sector ~4 % · buen puzle 10–15 %'),
+      card(pct(c30.ok, c30.n), `Día 30 <span class="meta">(${c30.n} posibles)</span>`),
+    ].join('');
+
+    // Embudo: solo jugadores nuevos (vieron la bienvenida o la saltaron).
+    const newbies = list.filter(p => p.funnel && (p.funnel.welcome_seen || p.funnel.welcome_skipped));
+    const steps = [
+      ['welcome_seen', 'Ve la bienvenida'],
+      ['case_start', 'Empieza su primer caso'],
+      ['first_strike', 'Tacha su primer nombre'],
+      ['tutorial_step3', 'Usa un descarte automático (tutorial paso 3)'],
+      ['first_clue_reveal', 'Pide una segunda pista'],
+      ['tutorial_done', 'Termina el tutorial'],
+      ['first_case_end', 'Termina su primer caso'],
+      ['first_win', 'Gana su primer caso'],
+      ['second_case_start', 'Empieza un segundo caso'],
+      ['daily_start', 'Juega un Caso del Día'],
+      ['impossible_start', 'Empieza un Caso Imposible'],
+    ];
+    const base = newbies.length;
+    const skipped = newbies.filter(p => p.funnel.welcome_skipped).length;
+    const tutSkipped = newbies.filter(p => p.funnel.tutorial_skipped).length;
+    const toEnd = newbies.filter(p => p.funnel.first_case_end && p.funnel.app_open).map(p => (p.funnel.first_case_end - p.funnel.app_open) / 60000).sort((a, b) => a - b);
+    const median = toEnd.length ? toEnd[Math.floor(toEnd.length / 2)] : null;
+    $('funnel').innerHTML = base === 0 ? noData : `
+      <table>
+        <tr><th>Paso</th><th class="num">Jugadores</th><th class="num">% del total</th><th></th></tr>
+        <tr><td>Abren la app por primera vez</td><td class="num">${base}</td><td class="num">100 %</td><td><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></td></tr>
+        ${steps.map(([k, label]) => { const n = newbies.filter(p => p.funnel[k]).length; const w = base ? 100 * n / base : 0;
+          return `<tr><td>${label}</td><td class="num">${n}</td><td class="num">${pct(n, base)}</td><td><div class="bar-track"><div class="bar-fill" style="width:${w}%"></div></div></td></tr>`; }).join('')}
+      </table>
+      <p class="sub" style="margin-top:12px">Se saltan la bienvenida: ${skipped} (${pct(skipped, base)}) · Se saltan el tutorial: ${tutSkipped} (${pct(tutSkipped, base)})${median != null ? ` · Tiempo típico hasta terminar el primer caso: ${median.toFixed(1)} min` : ''}</p>`;
+
+    // Modos
+    const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible']];
+    const sum = (k, f) => list.reduce((a, p) => a + ((p.modes && p.modes[k] && p.modes[k][f]) || 0), 0);
+    const players = (k) => list.filter(p => p.modes && p.modes[k] && p.modes[k].started).length;
+    $('modes').innerHTML = `<table>
+      <tr><th>Modo</th><th class="num">Jugadores</th><th class="num">Empezados</th><th class="num">Ganados</th><th class="num">Perdidos</th><th class="num">Abandonados</th><th class="num">% terminados</th><th class="num">Horas jugadas</th></tr>
+      ${MODES.map(([k, label]) => { const st = sum(k, 'started'), w = sum(k, 'won'), l = sum(k, 'lost'), a = sum(k, 'abandoned');
+        return `<tr><td>${label}</td><td class="num">${players(k)}</td><td class="num">${st}</td><td class="num">${w}</td><td class="num">${l}</td><td class="num">${k === 'imposible' ? '—' : a}</td><td class="num">${pct(w + l, st)}</td><td class="num">${(sum(k, 'secs') / 3600).toFixed(1)}</td></tr>`; }).join('')}
+    </table>`;
+
+    // Imposibles en curso
+    const imp = list.filter(p => p.impossible && p.impossible.active).sort((a, b) => (b.impossible.updatedAt || 0) - (a.impossible.updatedAt || 0));
+    const impDone = list.filter(p => p.impossible && p.impossible.result);
+    $('impossible').innerHTML = (imp.length === 0 ? '<div class="empty">Nadie tiene un Caso Imposible a medias todavía.</div>' : `<table>
+      <tr><th>Jugador</th><th>Progreso</th><th class="num">Quedan</th><th class="num">Pistas</th><th class="num">Sesiones</th><th>Notas</th><th>Empezado</th><th>Última vez</th></tr>
+      ${imp.slice(0, 100).map(p => { const c = p.impossible, done = c.total ? 1 - c.remaining / c.total : 0;
+        return `<tr><td class="uid">${esc(p.id)}</td><td><span class="progress"><span style="width:${Math.round(done * 100)}%"></span></span>${Math.round(done * 100)} %</td>
+          <td class="num">${nf.format(c.remaining ?? 0)}</td><td class="num">${c.cluesRevealed || 0}/${c.cluesTotal || 0}</td><td class="num">${c.sessionsPlayed || 1}</td>
+          <td>${c.notesLen > 0 ? `<span class="pill on">sí · ${c.notesLen} car.</span>` : '<span class="pill">no</span>'}</td><td>${timeAgo(c.startedAt)}</td><td>${timeAgo(c.updatedAt)}</td></tr>`; }).join('')}
+    </table>`) + `<p class="sub" style="margin-top:12px">En curso: ${imp.length} · Activos en la última semana: ${imp.filter(p => Date.now() - (p.impossible.updatedAt || 0) < 7 * D).length} · Terminados: ${impDone.length} (${impDone.filter(p => p.impossible.result === 'win').length} ganados)</p>`;
+
+    // Fieles
+    const loyal = list.filter(p => p.days).map(p => {
+      const days = Object.values(p.days);
+      return { p, nDays: days.length, mins: days.reduce((a, d) => a + ((d && d.t) || 0), 0) / 60 };
+    }).sort((a, b) => b.nDays - a.nDays || b.mins - a.mins).slice(0, 50);
+    $('loyal').innerHTML = loyal.length === 0 ? noData : `<table>
+      <tr><th>Jugador</th><th class="num">Días jugados</th><th class="num">Sesiones</th><th class="num">Minutos</th><th class="num">Casos ganados</th><th>Instalado</th><th>Última vez</th><th>Versión</th><th>Idioma</th></tr>
+      ${loyal.map(({ p, nDays, mins }) => { const won = Object.values(p.modes || {}).reduce((a, m) => a + ((m && m.won) || 0), 0);
+        return `<tr><td class="uid">${esc(p.id)}</td><td class="num">${nDays}</td><td class="num">${p.sessions || 0}</td><td class="num">${Math.round(mins)}</td><td class="num">${won}</td><td>${timeAgo(p.firstSeen)}</td><td>${timeAgo(p.lastSeen)}</td><td>${esc(p.appVersion)}</td><td>${esc(p.lang)}</td></tr>`; }).join('')}
+    </table>`;
+
+    // Contadores
+    const C = [
+      ['rewarded_ad_watched', 'Anuncios bonificados vistos'], ['interstitial_shown', 'Intersticiales mostrados'],
+      ['paywall_opened', 'Veces sin descartes (aviso de pago)'], ['stuck_offer_shown', 'Ofertas «¿Atascado?»'],
+      ['buy_discards_tapped', 'Pulsan «Comprar descartes»'], ['purchase_discards', 'Compras de descartes'],
+      ['buy_remove_ads_tapped', 'Pulsan «Quitar anuncios»'], ['purchase_remove_ads', 'Compras de quitar anuncios'],
+      ['notes_used', 'Casos con notas'], ['share_tapped', 'Veces que comparten'], ['undo_used', 'Deshacer usado'],
+    ];
+    const tot = (k) => list.reduce((a, p) => a + ((p.counters && p.counters[k]) || 0), 0);
+    const users = (k) => list.filter(p => p.counters && p.counters[k]).length;
+    $('counters').innerHTML = C.map(([k, label]) => card(nf.format(tot(k)), `${label}<br><span class="meta">${users(k)} jugadores</span>`)).join('');
+  }
+
+  async function load() {
+    $('refreshBtn').disabled = true;
+    $('updatedAt').textContent = 'Cargando…';
+    try {
+      const [pres, pl] = await Promise.all([
+        db.ref('presence').once('value').then(s => s.val()),
+        db.ref('players').once('value').then(s => s.val()).catch(e => { console.warn(e); return null; }),
+      ]);
+      renderSummary(pres);
+      renderPlayers(pl);
+      $('updatedAt').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      showError('Error leyendo la base de datos: ' + e.message);
+      $('updatedAt').textContent = '';
+    }
+    $('refreshBtn').disabled = false;
+  }
+  $('refreshBtn').addEventListener('click', load);
+  load();
+</script>
+</body>
+</html>
