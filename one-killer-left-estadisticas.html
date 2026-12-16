@@ -255,11 +255,11 @@
     // Modos
     const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible']];
     const sum = (k, f) => list.reduce((a, p) => a + ((p.modes && p.modes[k] && p.modes[k][f]) || 0), 0);
-    const players = (k) => list.filter(p => p.modes && p.modes[k] && p.modes[k].started).length;
+    const playersIn = (k) => list.filter(p => p.modes && p.modes[k] && p.modes[k].started).length;
     $('modes').innerHTML = `<table>
       <tr><th>Modo</th><th class="num">Jugadores</th><th class="num">Empezados</th><th class="num">Ganados</th><th class="num">Perdidos</th><th class="num">Abandonados</th><th class="num">% terminados</th><th class="num">Horas jugadas</th></tr>
       ${MODES.map(([k, label]) => { const st = sum(k, 'started'), w = sum(k, 'won'), l = sum(k, 'lost'), a = sum(k, 'abandoned');
-        return `<tr><td>${label}</td><td class="num">${players(k)}</td><td class="num">${st}</td><td class="num">${w}</td><td class="num">${l}</td><td class="num">${k === 'imposible' ? '—' : a}</td><td class="num">${pct(w + l, st)}</td><td class="num">${(sum(k, 'secs') / 3600).toFixed(1)}</td></tr>`; }).join('')}
+        return `<tr><td>${label}</td><td class="num">${playersIn(k)}</td><td class="num">${st}</td><td class="num">${w}</td><td class="num">${l}</td><td class="num">${k === 'imposible' ? '—' : a}</td><td class="num">${pct(w + l, st)}</td><td class="num">${(sum(k, 'secs') / 3600).toFixed(1)}</td></tr>`; }).join('')}
     </table>`;
 
     // Imposibles en curso
