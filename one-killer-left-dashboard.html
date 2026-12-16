@@ -146,21 +146,16 @@
   <div class="status-pill"><span class="dot-small"></span> Conectado en tiempo real</div>
 </div>
 
-<div class="setup-notice">
-  <strong>Plantilla pendiente de configurar.</strong> Este juego todavía no tiene Firebase montado.
-  Cuando crees el proyecto Firebase para ONE KILLER LEFT (Realtime Database + sistema de presencia en el código,
-  igual que se hizo para Place Them), rellena el objeto <code>firebaseConfig</code> más abajo en el código
-  de este archivo con los valores reales de tu proyecto (<code>apiKey</code>, <code>databaseURL</code>, etc.,
-  los sacas de Firebase Console → Configuración del proyecto → General → Tus apps). Hasta entonces, esta página
-  mostrará un error de conexión — es normal.
-</div>
-
 <div id="errorBox" class="error"></div>
 
 <div class="stats">
   <div class="stat-card online">
     <div class="value" id="onlineCount">–</div>
-    <div class="label">Jugando ahora</div>
+    <div class="label">Jugando ahora (últimos 5 min)</div>
+  </div>
+  <div class="stat-card">
+    <div class="value" id="dayCount">–</div>
+    <div class="label">Activos últimas 24 h</div>
   </div>
   <div class="stat-card">
     <div class="value" id="totalCount">–</div>
@@ -225,13 +220,25 @@
     return 'hace ' + d + 'd';
   }
 
+  // Un jugador solo cuenta como "en línea" si la app dice online:true Y ha dado señales
+  // hace poco. Si la app se cierra de golpe (iOS la mata, pierde conexión), a veces
+  // nunca escribe online:false y se quedaría "jugando" para siempre.
+  const ONLINE_WINDOW_MS = 5 * 60 * 1000;   // 5 minutos
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function isOnline(v) {
+    return !!(v && v.online && v.lastSeen && (Date.now() - v.lastSeen) < ONLINE_WINDOW_MS);
+  }
+
   function render(data) {
     const tbody = document.getElementById('tableBody');
     const entries = Object.entries(data || {});
 
     document.getElementById('totalCount').textContent = entries.length;
-    const onlineCount = entries.filter(([, v]) => v && v.online).length;
+    const onlineCount = entries.filter(([, v]) => isOnline(v)).length;
     document.getElementById('onlineCount').textContent = onlineCount;
+    const dayCount = entries.filter(([, v]) => v && v.lastSeen && (Date.now() - v.lastSeen) < DAY_MS).length;
+    document.getElementById('dayCount').textContent = dayCount;
 
     if (entries.length === 0) {
       tbody.innerHTML = '<tr><td colspan="4" class="empty">Nadie ha aparecido en presence/ todavía. En cuanto un jugador abra la app con el sistema de presencia activo, saldrá aquí.</td></tr>';
@@ -239,14 +246,14 @@
     }
 
     entries.sort((a, b) => {
-      const aOn = a[1] && a[1].online ? 1 : 0;
-      const bOn = b[1] && b[1].online ? 1 : 0;
+      const aOn = isOnline(a[1]) ? 1 : 0;
+      const bOn = isOnline(b[1]) ? 1 : 0;
       if (aOn !== bOn) return bOn - aOn;
       return (b[1]?.lastSeen || 0) - (a[1]?.lastSeen || 0);
     });
 
-    tbody.innerHTML = entries.map(([uid, v]) => {
-      const online = v && v.online;
+    tbody.innerHTML = entries.slice(0, 200).map(([uid, v]) => {
+      const online = isOnline(v);
       const screen = (v && v.screen) || '—';
       const lastSeen = v && v.lastSeen;
       return `
