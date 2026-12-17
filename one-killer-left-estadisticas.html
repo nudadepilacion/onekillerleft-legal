@@ -253,7 +253,7 @@
       <p class="sub" style="margin-top:12px">Se saltan la bienvenida: ${skipped} (${pct(skipped, base)}) · Se saltan el tutorial: ${tutSkipped} (${pct(tutSkipped, base)})${median != null ? ` · Tiempo típico hasta terminar el primer caso: ${median.toFixed(1)} min` : ''}</p>`;
 
     // Modos
-    const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible']];
+    const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible'], ['carrera', 'Carrera'], ['libre', 'Caso libre']];
     const sum = (k, f) => list.reduce((a, p) => a + ((p.modes && p.modes[k] && p.modes[k][f]) || 0), 0);
     const playersIn = (k) => list.filter(p => p.modes && p.modes[k] && p.modes[k].started).length;
     $('modes').innerHTML = `<table>
@@ -291,6 +291,7 @@
       ['buy_discards_tapped', 'Pulsan «Comprar descartes»'], ['purchase_discards', 'Compras de descartes'],
       ['buy_remove_ads_tapped', 'Pulsan «Quitar anuncios»'], ['purchase_remove_ads', 'Compras de quitar anuncios'],
       ['notes_used', 'Casos con notas'], ['share_tapped', 'Veces que comparten'], ['undo_used', 'Deshacer usado'],
+      ['career_level_passed', 'Niveles de Carrera superados'], ['reward_career', 'Descartes regalados por la Carrera'],
     ];
     const tot = (k) => list.reduce((a, p) => a + ((p.counters && p.counters[k]) || 0), 0);
     const users = (k) => list.filter(p => p.counters && p.counters[k]).length;
