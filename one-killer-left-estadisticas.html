@@ -292,6 +292,9 @@
       ['buy_remove_ads_tapped', 'Pulsan «Quitar anuncios»'], ['purchase_remove_ads', 'Compras de quitar anuncios'],
       ['notes_used', 'Casos con notas'], ['share_tapped', 'Veces que comparten'], ['undo_used', 'Deshacer usado'],
       ['career_level_passed', 'Niveles de Carrera superados'], ['reward_career', 'Descartes regalados por la Carrera'],
+      ['review_ask_shown', '«¿Te gusta?» mostrado'], ['review_ask_yes', 'Responden «Me encanta»'], ['review_ask_no', 'Responden «Podría mejorar»'],
+      ['feedback_tapped', 'Pulsan «Enviar sugerencia»'], ['rate_button_tapped', 'Pulsan «Valorar el juego»'],
+      ['reminders_on', 'Activan avisos del Caso del Día'], ['reminders_declined', 'Rechazan avisos'],
     ];
     const tot = (k) => list.reduce((a, p) => a + ((p.counters && p.counters[k]) || 0), 0);
     const users = (k) => list.filter(p => p.counters && p.counters[k]).length;
