@@ -253,7 +253,7 @@
       <p class="sub" style="margin-top:12px">Se saltan la bienvenida: ${skipped} (${pct(skipped, base)}) · Se saltan el tutorial: ${tutSkipped} (${pct(tutSkipped, base)})${median != null ? ` · Tiempo típico hasta terminar el primer caso: ${median.toFixed(1)} min` : ''}</p>`;
 
     // Modos
-    const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible'], ['carrera', 'Carrera'], ['libre', 'Caso libre']];
+    const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible'], ['carrera', 'Carrera'], ['libre', 'Caso libre'], ['anonuevo', 'Año Nuevo']];
     const sum = (k, f) => list.reduce((a, p) => a + ((p.modes && p.modes[k] && p.modes[k][f]) || 0), 0);
     const playersIn = (k) => list.filter(p => p.modes && p.modes[k] && p.modes[k].started).length;
     $('modes').innerHTML = `<table>
@@ -298,6 +298,10 @@
       ['buy_premium_tapped', 'Pulsan «Hazte Premium»'], ['purchase_premium', 'Compras de Premium'],
       ['second_chance_offer', 'Segunda oportunidad ofrecida'], ['second_chance_used', 'Segunda oportunidad usada'], ['second_chance_ad', '… con anuncio'], ['purchase_second_chance', '… pagando'],
       ['double_reward', 'Premios duplicados con anuncio'],
+      ['daily_novice_start', 'Caso del Día de iniciación'], ['reward_streak', 'Descartes por racha'],
+      ['streak_saved', 'Rachas recuperadas'], ['streak_save_ad', '… con anuncio'],
+      ['weekly_goal_claimed', 'Objetivos semanales recogidos'],
+      ['newyear_start', 'Empiezan el Caso de Año Nuevo'], ['newyear_win', 'Resuelven el Caso de Año Nuevo'],
     ];
     const tot = (k) => list.reduce((a, p) => a + ((p.counters && p.counters[k]) || 0), 0);
     const users = (k) => list.filter(p => p.counters && p.counters[k]).length;
