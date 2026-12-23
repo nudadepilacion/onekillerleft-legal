@@ -253,7 +253,7 @@
       <p class="sub" style="margin-top:12px">Se saltan la bienvenida: ${skipped} (${pct(skipped, base)}) · Se saltan el tutorial: ${tutSkipped} (${pct(tutSkipped, base)})${median != null ? ` · Tiempo típico hasta terminar el primer caso: ${median.toFixed(1)} min` : ''}</p>`;
 
     // Modos
-    const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible'], ['carrera', 'Carrera'], ['libre', 'Caso libre'], ['anonuevo', 'Año Nuevo']];
+    const MODES = [['diario', 'Caso del día'], ['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil'], ['imposible', 'Caso Imposible'], ['carrera', 'Carrera'], ['libre', 'Caso libre'], ['anonuevo', 'Año Nuevo'], ['sanvalentin', 'San Valentín']];
     const sum = (k, f) => list.reduce((a, p) => a + ((p.modes && p.modes[k] && p.modes[k][f]) || 0), 0);
     const playersIn = (k) => list.filter(p => p.modes && p.modes[k] && p.modes[k].started).length;
     $('modes').innerHTML = `<table>
@@ -301,7 +301,7 @@
       ['daily_start_facil', 'Caso del Día fácil empezado'], ['daily_start_medio', 'Caso del Día medio empezado'], ['daily_start_dificil', 'Caso del Día difícil empezado'],
       ['reward_streak', 'Descartes por racha'],
       ['streak_saved', 'Rachas recuperadas'], ['streak_save_ad', '… con anuncio'],
-      ['weekly_goal_claimed', 'Objetivos semanales recogidos'], ['career_stars_1', 'Niveles de Carrera con ★'], ['career_stars_2', '… con ★★'], ['career_stars_3', '… con ★★★'],
+      ['weekly_goal_claimed', 'Objetivos semanales recogidos'], ['career_stars_1', 'Niveles de Carrera con ★'], ['valentine_start', 'Empiezan San Valentín'], ['valentine_win', 'Resuelven San Valentín'], ['avatar_unlock', 'Accesorios ganados'], ['buy_pack_tapped', 'Pulsan comprar pack'], ['purchase_pack', 'Packs comprados'], ['purchase_event_acc', 'Accesorios de evento comprados'], ['friends_open', 'Abren Amigos'], ['friend_invite', 'Invitan a amigos'], ['friend_request', 'Solicitudes enviadas'], ['friend_added', 'Amistades nuevas'], ['friend_reaction', 'Reacciones enviadas'], ['career_stars_2', '… con ★★'], ['career_stars_3', '… con ★★★'],
       ['newyear_start', 'Empiezan el Caso de Año Nuevo'], ['newyear_win', 'Resuelven el Caso de Año Nuevo'],
     ];
     const tot = (k) => list.reduce((a, p) => a + ((p.counters && p.counters[k]) || 0), 0);
