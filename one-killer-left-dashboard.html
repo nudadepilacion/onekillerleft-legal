@@ -137,6 +137,20 @@
     border-radius: 4px;
     font-size: 12px;
   }
+
+  .buys { margin: 18px 0; background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px; }
+  .buys h2 { font-size: 16px; margin: 0 0 4px; }
+  .buys .sub { color: #8b949e; font-size: 12.5px; margin-bottom: 12px; }
+  .buygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .buycard { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px; }
+  .buycard .n { font-size: 26px; font-weight: 700; }
+  .buycard .l { font-size: 12.5px; color: #8b949e; }
+  .buycard.hot { border-color: #3fb950; box-shadow: 0 0 0 2px rgba(63,185,80,.35); }
+  .feed { margin-top: 12px; font-size: 13.5px; }
+  .feed div { padding: 6px 0; border-top: 1px solid #21262d; }
+  .feed b { color: #3fb950; }
+  .alertbar { display:none; background:#3fb950; color:#0d1117; font-weight:700; padding:12px 16px; border-radius:8px; margin:12px 0; font-size:15px; }
+  .btnn { background:#21262d; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -161,6 +175,14 @@
     <div class="value" id="totalCount">–</div>
     <div class="label">Registrados en presencia</div>
   </div>
+</div>
+
+<div id="buyAlert" class="alertbar"></div>
+<div class="buys">
+  <h2>💰 Compras de jugadores reales</h2>
+  <div class="sub">Sin contar tus compras de prueba. Se actualiza cada minuto. Si alguien compra algo con esta página abierta, sale un aviso verde (y una notificación si la activas). <button class="btnn" id="notifBtn">🔔 Activar notificaciones</button></div>
+  <div class="buygrid" id="buyGrid"></div>
+  <div class="feed" id="buyFeed"></div>
 </div>
 
 <table>
@@ -276,6 +298,76 @@
   setInterval(() => {
     presenceRef.once('value').then(snap => render(snap.val()));
   }, 15000);
+
+  // ---------- COMPRAS (contadores de players/, sin los móviles de prueba) ----------
+  const TEST_IDS = ["okl-mxssn6vy-xzzhqc6pwzo"]; // Ricard (TestFlight)
+  const BUY_KEYS = [
+    ["purchase_season", "📚 Temporadas"],
+    ["purchase_season_mansion", "🏰 Mansión Blackwood"],
+    ["purchase_season_crucero", "🚢 Crucero de Medianoche"],
+    ["purchase_season_nevado", "❄️ Pueblo Nevado"],
+    ["purchase_premium", "⭐ Premium"],
+    ["purchase_remove_ads", "🚫 Quitar anuncios"],
+    ["purchase_discards", "🎟️ Packs de descartes (todos)"],
+    ["purchase_discards30", "🎟️ 30 descartes"],
+    ["purchase_discards80", "🎟️ 80 descartes"],
+    ["purchase_pack", "🎩 Packs de avatar"],
+    ["gift_bought", "🎁 Regalos"],
+    ["purchase_second_chance", "🔁 Segunda oportunidad"],
+  ];
+  const LS_KEY = "okl_buys_prev_v1", LS_FEED = "okl_buys_feed_v1";
+  const LN = { en: "inglés", es: "español", fr: "francés", de: "alemán", it: "italiano", pt: "portugués" };
+  let lastTotals = null;
+  try { lastTotals = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) {}
+  let feed = []; try { feed = JSON.parse(localStorage.getItem(LS_FEED) || "[]"); } catch (e) {}
+  document.getElementById('notifBtn').onclick = () => { if (window.Notification) Notification.requestPermission(); };
+
+  function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); const o = a.createOscillator(); const g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); setTimeout(() => { o.frequency.value = 1320; }, 150); setTimeout(() => { o.stop(); a.close(); }, 350); } catch (e) {} }
+
+  async function loadBuys() {
+    try {
+      const snap = await db.ref('players').once('value');
+      const all = snap.val() || {};
+      const totals = {}; const byPlayer = {};
+      Object.entries(all).forEach(([id, p]) => {
+        if (TEST_IDS.includes(id)) return;
+        const c = p.counters || {};
+        BUY_KEYS.forEach(([k]) => { const n = +c[k] || 0; if (n) { totals[k] = (totals[k] || 0) + n; (byPlayer[k] = byPlayer[k] || {})[id] = { n, p }; } });
+      });
+      const news = [];
+      if (lastTotals) {
+        BUY_KEYS.forEach(([k, label]) => {
+          const d = (totals[k] || 0) - (lastTotals.t[k] || 0);
+          if (d > 0) {
+            // quién: el jugador cuyo contador ha subido
+            let who = "";
+            const prevBy = lastTotals.by[k] || {};
+            Object.entries(byPlayer[k] || {}).forEach(([id, v]) => { if ((prevBy[id] || 0) < v.n) who = `${LN[v.p.lang] || v.p.lang || "?"} · v${(v.p.appVersion || "?").split(" ")[0]}`; });
+            news.push({ ts: Date.now(), label, d, who });
+          }
+        });
+      }
+      const flat = {}; Object.entries(byPlayer).forEach(([k, m]) => { flat[k] = {}; Object.entries(m).forEach(([id, v]) => flat[k][id] = v.n); });
+      lastTotals = { t: totals, by: flat };
+      localStorage.setItem(LS_KEY, JSON.stringify(lastTotals));
+      if (news.length) {
+        feed = [...news.reverse(), ...feed].slice(0, 30);
+        localStorage.setItem(LS_FEED, JSON.stringify(feed));
+        const txt = news.map(n => `${n.label}${n.d > 1 ? " ×" + n.d : ""}`).join(" · ");
+        const bar = document.getElementById('buyAlert'); bar.textContent = "🎉 ¡Nueva compra! " + txt; bar.style.display = 'block';
+        beep();
+        if (window.Notification && Notification.permission === "granted") new Notification("ONE KILLER LEFT: ¡nueva compra!", { body: txt });
+      }
+      const hot = new Set(news.map(n => n.label));
+      document.getElementById('buyGrid').innerHTML = BUY_KEYS.filter(([k]) => !k.startsWith("purchase_season_") || totals[k]).map(([k, label]) =>
+        `<div class="buycard ${hot.has(label) ? "hot" : ""}"><div class="n">${totals[k] || 0}</div><div class="l">${label}</div></div>`).join('');
+      document.getElementById('buyFeed').innerHTML = feed.length
+        ? feed.map(f => `<div><b>${new Date(f.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b> · ${f.label}${f.d > 1 ? " ×" + f.d : ""} <span style="color:#8b949e">${f.who ? "(" + f.who + ")" : ""}</span></div>`).join('')
+        : '<div style="color:#8b949e">Aquí saldrán las compras nuevas que detecte esta página (hora aproximada: cuando la página lo ve).</div>';
+    } catch (e) { showError('Error leyendo compras: ' + e.message); }
+  }
+  loadBuys();
+  setInterval(loadBuys, 60000);
 </script>
 
 </body>
