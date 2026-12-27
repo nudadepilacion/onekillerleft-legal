@@ -58,6 +58,11 @@
 </div>
 <div id="errorBox" class="error"></div>
 
+<h2>Hoy frente a ayer</h2>
+<p class="sub">Días según la hora de España. «Hoy» va hasta ahora mismo; «ayer a esta hora» sirve para comparar justo.</p>
+<div class="stats" id="todayCards"></div>
+<div class="panel" id="todayExtra"></div>
+
 <h2>Resumen</h2>
 <p class="sub">Calculado con todos los jugadores desde la primera versión con presencia (septiembre 2026). Como de cada jugador antiguo solo se sabe el primer y el último día, "vuelve" significa que se le vio ese día <em>o más tarde</em>: es una cifra algo optimista.</p>
 <div class="stats" id="summaryCards"></div>
@@ -87,6 +92,14 @@
 <h2>Jugadores más fieles</h2>
 <p class="sub">Los 50 jugadores con más días distintos jugados.</p>
 <div class="panel" id="loyal"></div>
+
+<h2>Amigos, chat y regalos <span class="meta">(desde 2.3.0)</span></h2>
+<p class="sub">Uso de las funciones sociales. Las denuncias se revisan en la <a href="moderacion.html">página de moderación</a>.</p>
+<div class="stats" id="socialCards"></div>
+
+<h2>Caso del Día por versión</h2>
+<p class="sub">Casos del Día empezados y ganados según la versión que tiene instalada cada jugador. Sirve para ver si una versión nueva lo hace más fácil o más difícil.</p>
+<div class="panel" id="dailyByVersion"></div>
 
 <h2>Anuncios, compras y otros</h2>
 <p class="sub">Totales de todos los jugadores con la versión nueva.</p>
@@ -306,6 +319,55 @@
     ];
     const tot = (k) => list.reduce((a, p) => a + ((p.counters && p.counters[k]) || 0), 0);
     const users = (k) => list.filter(p => p.counters && p.counters[k]).length;
+
+    // ---- Hoy frente a ayer (hora de España) ----
+    const madrid = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+    const now = Date.now(), hoy = madrid(now), ayer = madrid(now - D);
+    const msOfDay = (t) => { const d = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'Europe/Madrid' })); return d.getHours() * 3600e3 + d.getMinutes() * 60e3; };
+    const nowMs = msOfDay(now);
+    const nuevos = (day, cut) => list.filter(p => p.firstSeen && madrid(p.firstSeen) === day && (!cut || msOfDay(p.firstSeen) <= nowMs)).length;
+    const activos = (day) => list.filter(p => p.days && p.days[day]).length;
+    const nH = nuevos(hoy), nA = nuevos(ayer), nAc = nuevos(ayer, true);
+    const aH = activos(hoy), aA = activos(ayer);
+    const coh = list.filter(p => p.firstSeen && madrid(p.firstSeen) === ayer);
+    const vuelven = coh.filter(p => p.days && p.days[hoy]).length;
+    const arrow = (a, b) => a > b ? ' ▲' : a < b ? ' ▼' : '';
+    $('todayCards').innerHTML = [
+      card(nf.format(nH) + arrow(nH, nAc), `Jugadores nuevos hoy<br><span class="meta">ayer a esta hora ${nAc} · ayer total ${nA}</span>`),
+      card(nf.format(aH), `Activos hoy<br><span class="meta">ayer ${aA}</span>`),
+      card(coh.length ? Math.round(vuelven / coh.length * 100) + ' %' : '—', `Nuevos de ayer que han vuelto hoy<br><span class="meta">${vuelven} de ${coh.length} (el día aún no ha acabado)</span>`),
+      card(nf.format(list.length), 'Jugadores registrados en total'),
+    ].join('');
+    const last24 = list.filter(p => p.lastSeen && now - p.lastSeen < D);
+    const ver = {}; last24.forEach(p => { const k = (p.appVersion || '?').split(' ')[0]; ver[k] = (ver[k] || 0) + 1; });
+    const lang = {}; list.filter(p => p.firstSeen && now - p.firstSeen < 7 * D).forEach(p => { const k = p.lang || '?'; lang[k] = (lang[k] || 0) + 1; });
+    const LN = { en: 'Inglés', es: 'Español', fr: 'Francés', de: 'Alemán', it: 'Italiano', pt: 'Portugués' };
+    const row = (o, nameFn) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(nameFn(k))}</td><td class="num">${v}</td></tr>`).join('');
+    $('todayExtra').innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+      <table style="flex:1;min-width:220px"><tr><th>Versión (activos últimas 24 h)</th><th class="num">Jugadores</th></tr>${row(ver, k => k)}</table>
+      <table style="flex:1;min-width:220px"><tr><th>Idioma (nuevos últimos 7 días)</th><th class="num">Jugadores</th></tr>${row(lang, k => LN[k] || k)}</table></div>`;
+
+    // ---- Amigos, chat y regalos ----
+    const S = [
+      ['friends_open', 'Abren Amigos'], ['friend_request', 'Solicitudes por código'], ['friend_request_today', 'Solicitudes desde «Detectives de hoy»'], ['friend_added', 'Amistades aceptadas'],
+      ['friends_public_on', 'Se apuntan a «Detectives de hoy»'], ['pub_ask_yes', '«Sí» a aparecer en la lista'], ['pub_ask_no', '«Ahora no»'], ['friend_block', 'Bloqueos'],
+      ['pique_play', 'Juegan por un aviso de pique'], ['friend_reaction', 'Reacciones con emoji'],
+      ['news_try', 'Novedades 2.3.4: «Probarlo»'], ['news_close', 'Novedades 2.3.4: «Más tarde»'],
+      ['chat_rules_ok', 'Aceptan las normas del chat'], ['chat_open', 'Abren un chat'], ['chat_send', 'Mensajes escritos'], ['chat_quick', 'Frases rápidas enviadas'],
+      ['chat_filtered', 'Mensajes bloqueados por el filtro'], ['chat_report', 'Mensajes denunciados'],
+      ['nick_set', 'Se ponen apodo'], ['nick_report', 'Apodos denunciados'],
+      ['gift_open', 'Abren «Regalar»'], ['gift_tapped', 'Pulsan comprar un regalo'], ['gift_bought', 'Regalos comprados'], ['gift_received', 'Regalos recibidos'],
+      ['avatar_open', 'Abren el editor de avatar'], ['avatar_change', 'Cambian el avatar'], ['review_native_asked', 'Ventana de valoración de Apple'],
+    ];
+    $('socialCards').innerHTML = S.map(([k, label]) => card(nf.format(tot(k)), `${label}<br><span class="meta">${users(k)} jugadores</span>`)).join('');
+
+    // ---- Caso del Día por versión ----
+    const dv = {};
+    list.forEach(p => { const m = p.modes && p.modes.diario; if (!m || !m.started) return; const k = (p.appVersion || '?').split(' ')[0]; dv[k] = dv[k] || { n: 0, s: 0, w: 0 }; dv[k].n++; dv[k].s += +m.started || 0; dv[k].w += +m.won || 0; });
+    const vkeys = Object.keys(dv).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    $('dailyByVersion').innerHTML = vkeys.length ? `<table><tr><th>Versión</th><th class="num">Jugadores</th><th class="num">Empezados</th><th class="num">Ganados</th><th class="num">% ganados</th></tr>
+      ${vkeys.map(k => `<tr><td>${esc(k)}</td><td class="num">${dv[k].n}</td><td class="num">${dv[k].s}</td><td class="num">${dv[k].w}</td><td class="num">${dv[k].s ? Math.round(dv[k].w / dv[k].s * 100) : 0} %</td></tr>`).join('')}</table>` : '<div class="empty">Sin datos todavía.</div>';
+
     $('counters').innerHTML = C.map(([k, label]) => card(nf.format(tot(k)), `${label}<br><span class="meta">${users(k)} jugadores</span>`)).join('');
   }
 
