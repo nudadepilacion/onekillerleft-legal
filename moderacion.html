@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ONE KILLER LEFT — Moderación</title>
+<style>
+  :root { --ink:#2B2620; --paper:#F4EEDF; --card:#fff; --line:#d9cfb6; --red:#A22C29; --muted:#6b6150; --ok:#2e6b3a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, system-ui, "Segoe UI", sans-serif; background: var(--paper); color: var(--ink); }
+  header { padding: 16px 20px; border-bottom: 1px solid var(--line); background:#E8DFC8; }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+  .row { display:flex; gap:8px; flex-wrap: wrap; align-items:center; }
+  .msg { font-size: 16px; background:#f7f1e3; border-left: 3px solid var(--red); padding: 8px 10px; margin: 8px 0; white-space: pre-wrap; word-break: break-word; }
+  .ctx { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+  .ctx div { padding: 2px 0; }
+  .ctx .hl { color: var(--red); font-weight: 600; }
+  button { font: inherit; font-size: 14px; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  .del { background: var(--red); color:#fff; }
+  .ban { background: var(--ink); color:#fff; }
+  .skip { background: #e7e0cf; color: var(--ink); }
+  .unban { background: #e7e0cf; }
+  .tag { font-size: 12px; background:#efe7d3; border-radius: 10px; padding: 2px 8px; color: var(--muted); }
+  code { font-size: 12px; background:#efe7d3; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+  .empty { text-align:center; color: var(--muted); padding: 30px 10px; }
+  .done { color: var(--ok); font-weight: 600; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🕵️ Moderación del chat — ONE KILLER LEFT</h1>
+  <div class="sub" id="status">Conectando…</div>
+</header>
+<main>
+  <div id="setup" class="card" style="display:none">
+    <b>Esta página aún no es moderadora.</b>
+    <p class="sub">Código de esta página (hay que darlo de alta una vez como moderador):</p>
+    <code id="myuid"></code>
+  </div>
+  <div id="reports"></div>
+  <h2 id="bannedTitle" style="display:none">Jugadores expulsados</h2>
+  <div id="banned"></div>
+</main>
+<script>
+const KEY = "AIzaSyDYCEi67BP08O45pR1UcJEGDAynoD8L_Ik";
+const DB = "https://one-killer-left-default-rtdb.europe-west1.firebasedatabase.app/";
+const LS = "okl_mod_auth_v1";
+let auth = null;
+
+function save(a) { try { localStorage.setItem(LS, JSON.stringify(a)); } catch (e) {} }
+function load() { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } }
+
+async function signIn() {
+  const old = load();
+  if (old && old.refresh) {
+    const r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + KEY, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(old.refresh),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      auth = { uid: d.user_id, token: d.id_token, refresh: d.refresh_token, exp: Date.now() + (+d.expires_in - 60) * 1000 };
+      save(auth); return;
+    }
+  }
+  const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + KEY, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }),
+  });
+  const d = await r.json();
+  auth = { uid: d.localId, token: d.idToken, refresh: d.refreshToken, exp: Date.now() + (+d.expiresIn - 60) * 1000 };
+  save(auth);
+}
+async function tok() { if (!auth || Date.now() > auth.exp) await signIn(); return auth.token; }
+async function db(path, method = "GET", data) {
+  const r = await fetch(DB + path + ".json?auth=" + (await tok()), { method, body: data === undefined ? undefined : JSON.stringify(data) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const when = (t) => new Date(t).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const short = (u) => (u || "").slice(0, 6);
+
+async function nameOf(uid) {
+  try { const p = await db("fprofiles/" + uid); return p ? (p.nick ? p.nick + " (apodo)" : "Detective nº" + p.name) + " · " + (p.code || "") : short(uid); } catch (e) { return short(uid); }
+}
+
+async function render() {
+  document.getElementById("status").textContent = "Cargando…";
+  let isMod = false;
+  try { isMod = !!(await db("fmods/" + auth.uid)); } catch (e) {}
+  if (!isMod) {
+    document.getElementById("setup").style.display = "block";
+    document.getElementById("myuid").textContent = auth.uid;
+    document.getElementById("status").textContent = "Pendiente de activar";
+    return;
+  }
+  document.getElementById("setup").style.display = "none";
+  const reps = (await db("freports")) || {};
+  const banned = (await db("fbanned")) || {};
+  const list = Object.entries(reps).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.ts - a.ts);
+  document.getElementById("status").textContent = list.length ? list.length + " denuncia(s) pendiente(s)" : "Sin denuncias pendientes ✓";
+  const box = document.getElementById("reports");
+  box.innerHTML = list.length ? "" : '<div class="card empty">No hay nada que revisar. 👍</div>';
+  for (const r of list) {
+    const el = document.createElement("div"); el.className = "card";
+    const isNick = r.r === "nick";
+    const who = await nameOf(r.from);
+    let ctx = "";
+    if (!isNick && r.chat) {
+      try {
+        const msgs = Object.entries((await db("fchats/" + r.chat)) || {}).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.ts - b.ts);
+        const i = msgs.findIndex((m) => m.id === r.msg);
+        const slice = msgs.slice(Math.max(0, i - 4), i + 3);
+        ctx = slice.map((m) => `<div class="${m.id === r.msg ? "hl" : ""}">${when(m.ts)} · ${m.from === r.from ? "denunciado" : "otro"}: ${esc(m.t != null ? m.t : "[frase rápida " + m.q + "]")}</div>`).join("");
+        if (i < 0) ctx = "<div>(el mensaje ya no existe)</div>" + ctx;
+      } catch (e) {}
+    }
+    el.innerHTML = `
+      <div class="row"><span class="tag">${isNick ? "Apodo" : "Mensaje"}</span><span class="tag">${when(r.ts)}</span>${banned[r.from] ? '<span class="tag">ya expulsado</span>' : ""}</div>
+      <div class="msg">${esc(r.t)}</div>
+      <div class="sub">De: <b>${esc(who)}</b></div>
+      ${ctx ? `<div class="ctx">${ctx}</div>` : ""}
+      <div class="row">
+        ${isNick ? '<button class="del" data-a="nick">Quitar apodo</button>' : '<button class="del" data-a="del">Borrar mensaje</button>'}
+        <button class="ban" data-a="ban">Expulsar del chat</button>
+        <button class="skip" data-a="skip">No es nada (descartar)</button>
+      </div>`;
+    el.querySelectorAll("button").forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try {
+        if (b.dataset.a === "del") await db("fchats/" + r.chat + "/" + r.msg, "DELETE");
+        if (b.dataset.a === "nick") await db("fprofiles/" + r.from, "PATCH", { nick: null });
+        if (b.dataset.a === "ban") {
+          if (!confirm("¿Expulsar del chat a este jugador? No podrá enviar más mensajes.")) { b.disabled = false; return; }
+          await db("fbanned/" + r.from, "PUT", true);
+          if (isNick) await db("fprofiles/" + r.from, "PATCH", { nick: null });
+          else if (r.chat && r.msg) await db("fchats/" + r.chat + "/" + r.msg, "DELETE").catch(() => {});
+        }
+        // la denuncia queda resuelta (también las otras del mismo mensaje)
+        for (const o of list) if (o.id === r.id || (o.msg && o.msg === r.msg && o.chat === r.chat && b.dataset.a !== "skip")) await db("freports/" + o.id, "DELETE");
+        render();
+      } catch (e) { alert("No se ha podido hacer: " + e.message); b.disabled = false; }
+    });
+    box.appendChild(el);
+  }
+  const bl = document.getElementById("banned");
+  const ids = Object.keys(banned);
+  document.getElementById("bannedTitle").style.display = ids.length ? "block" : "none";
+  bl.innerHTML = "";
+  for (const uid of ids) {
+    const el = document.createElement("div"); el.className = "card row";
+    el.innerHTML = `<span style="flex:1">${esc(await nameOf(uid))}</span><button class="unban">Readmitir</button>`;
+    el.querySelector("button").onclick = async () => { if (confirm("¿Readmitir a este jugador en el chat?")) { await db("fbanned/" + uid, "DELETE"); render(); } };
+    bl.appendChild(el);
+  }
+}
+
+(async () => {
+  try { await signIn(); await render(); setInterval(render, 5 * 60 * 1000); }
+  catch (e) { document.getElementById("status").textContent = "Error de conexión: " + e.message; }
+})();
+</script>
+</body>
+</html>
