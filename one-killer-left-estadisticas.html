@@ -329,12 +329,13 @@
     const activos = (day) => list.filter(p => p.days && p.days[day]).length;
     const nH = nuevos(hoy), nA = nuevos(ayer), nAc = nuevos(ayer, true);
     const aH = activos(hoy), aA = activos(ayer);
-    const coh = list.filter(p => p.firstSeen && madrid(p.firstSeen) === ayer);
-    const vuelven = coh.filter(p => p.days && p.days[hoy]).length;
+    // vuelta al día siguiente con la fecha del propio móvil de cada jugador
+    const coh = list.filter(p => p.days && Object.keys(p.days).sort()[0] === ayer);
+    const vuelven = coh.filter(p => p.days[hoy]).length;
     const arrow = (a, b) => a > b ? ' ▲' : a < b ? ' ▼' : '';
     $('todayCards').innerHTML = [
       card(nf.format(nH) + arrow(nH, nAc), `Jugadores nuevos hoy<br><span class="meta">ayer a esta hora ${nAc} · ayer total ${nA}</span>`),
-      card(nf.format(aH), `Activos hoy<br><span class="meta">ayer ${aA}</span>`),
+      card(nf.format(aH), `Activos hoy<br><span class="meta">ayer ${aA} · según la fecha del móvil (en EE. UU. el día empieza 6–9 h más tarde)</span>`),
       card(coh.length ? Math.round(vuelven / coh.length * 100) + ' %' : '—', `Nuevos de ayer que han vuelto hoy<br><span class="meta">${vuelven} de ${coh.length} (el día aún no ha acabado)</span>`),
       card(nf.format(list.length), 'Jugadores registrados en total'),
     ].join('');
