@@ -427,7 +427,7 @@
     document.getElementById('featGrid').innerHTML = FEAT_KEYS.map(([k, label]) =>
       `<div class="buycard ${hot.has(label) ? "hot" : ""}"><div class="n">${users[k] || 0}</div><div class="l">${label}<br><span style="color:#8b949e">${totals[k] || 0} veces</span></div></div>`).join('');
     document.getElementById('featFeed').innerHTML = ffeed.length
-      ? ffeed.slice(0, 25).map(f => `<div><b>${new Date(f.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b> · ${f.label}${f.d > 1 ? " ×" + f.d : ""} <span style="color:#8b949e">(${f.who})</span></div>`).join('')
+      ? ffeed.slice(0, 7).map(f => `<div><b>${new Date(f.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b> · ${f.label}${f.d > 1 ? " ×" + f.d : ""} <span style="color:#8b949e">(${f.who})</span></div>`).join('')
       : '<div style="color:#8b949e">Aquí saldrá cada vez que alguien use una función nueva mientras esta página está abierta (hora aproximada: cuando la página lo ve).</div>';
     // Detalle: quién ha usado chat y temporadas, con su última vez
     const groups = [["💬 Chat y apodos", ["chat_open", "chat_send", "chat_quick", "nick_set"]], ["📚 Temporadas", ["seasons_open", "season_start", "season_win", "season_complete", "buy_season_tapped"]], ["🎁 Regalos", ["gift_open", "gift_received"]]];
@@ -438,7 +438,7 @@
         const sp = p.current && p.current.level === 'temporada' ? ' · <b style="color:#3fb950">jugando temporada</b>' : '';
         return `<tr><td class="uid">${shortId(id)}</td><td>${LN[p.lang] || p.lang || "?"} · v${(p.appVersion || "?").split(" ")[0]}</td><td>${keys.filter(k => c[k]).map(k => (FEAT_KEYS.find(f => f[0] === k) || [k, k])[1].split(' ').slice(1).join(' ') + ': ' + c[k]).join(' · ')}${sp}</td><td>${timeAgo(p.lastSeen)}</td></tr>`;
       }).join('');
-      return `<h3 style="margin:18px 0 6px">${title} · ${ids.size} jugadores</h3>` + (rows ? `<table><thead><tr><th>Jugador</th><th>Idioma · versión</th><th>Qué ha hecho</th><th>Última vez</th></tr></thead><tbody>${rows}</tbody></table>` : '<div style="color:#8b949e">Nadie todavía (llega con la 2.3.5).</div>');
+      return `<h3 style="margin:18px 0 6px">${title} · ${ids.size} jugadores</h3>` + (rows ? `<table><thead><tr><th>Jugador</th><th>Idioma · versión</th><th>Qué ha hecho</th><th>Última vez</th></tr></thead><tbody>${rows}</tbody></table>` : '<div style="color:#8b949e">Nadie todavía.</div>');
     }).join('');
   }
   loadBuys();
