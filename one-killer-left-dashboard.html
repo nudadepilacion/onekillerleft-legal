@@ -193,6 +193,7 @@
   <div id="featTables"></div>
 </div>
 
+<div id="zoneSummary" style="margin:16px 0 8px;font-size:14px"></div>
 <table>
   <thead>
     <tr>
@@ -200,11 +201,12 @@
       <th>Usuario (UID)</th>
       <th>Pantalla actual</th>
       <th>Idioma · versión</th>
+      <th>Zona · hora allí</th>
       <th>Última actividad</th>
     </tr>
   </thead>
   <tbody id="tableBody">
-    <tr><td colspan="5" class="empty">Cargando datos de presencia…</td></tr>
+    <tr><td colspan="6" class="empty">Cargando datos de presencia…</td></tr>
   </tbody>
 </table>
 
@@ -269,6 +271,22 @@
   };
   const LEVEL_ES = { temporada: "📚 Temporada", diario: "📅 Caso del Día", carrera: "🪜 Carrera", facil: "Fácil", medio: "Medio", dificil: "Difícil", imposible: "♾️ Imposible", libre: "Caso libre", anonuevo: "🎆 Año Nuevo", sanvalentin: "💘 San Valentín" };
   let PLAYERS = {};
+  // Zona horaria (desde la 2.4.0 el juego guarda tz, p. ej. "America/New_York")
+  const TZ_ZONES = [
+    [/^America\/(New_York|Detroit|Toronto|Indiana|Kentucky|Montreal|Nassau)|^America\/Indiana|^US\/Eastern/, "🗽 EE. UU. Este"],
+    [/^America\/(Chicago|Mexico_City|Winnipeg|Menominee|North_Dakota|Matamoros|Monterrey)|^US\/Central/, "🌽 EE. UU. Centro"],
+    [/^America\/(Denver|Phoenix|Boise|Edmonton)|^US\/(Mountain|Arizona)/, "⛰️ EE. UU. Montaña"],
+    [/^America\/(Los_Angeles|Vancouver|Tijuana)|^US\/Pacific/, "🌴 EE. UU. Pacífico"],
+    [/^America\/(Anchorage|Juneau|Sitka|Nome)|^Pacific\/Honolulu/, "🏔️ Alaska/Hawái"],
+    [/^Europe\//, "🇪🇺 Europa"], [/^America\//, "🌎 América (otros)"], [/^Asia\//, "🌏 Asia"], [/^Australia\/|^Pacific\//, "🦘 Oceanía"], [/^Africa\//, "🌍 África"],
+  ];
+  function zoneOf(tz) { if (!tz) return null; for (const [re, l] of TZ_ZONES) if (re.test(tz)) return l; return tz; }
+  function zoneCell(p) {
+    if (!p || !p.tz) return '—';
+    let t = ''; try { t = new Date().toLocaleTimeString('es-ES', { timeZone: p.tz, hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+    const city = String(p.tz).split('/').pop().replace(/_/g, ' ');
+    return `${zoneOf(p.tz)} <span style="color:#8b949e">(${city}${t ? ' · ' + t : ''})</span>`;
+  }
   function screenLabel(uid, v) {
     const sc = v && v.screen; if (!sc) return '—';
     let t = SCREEN_ES[sc] || sc;
@@ -287,7 +305,7 @@
     document.getElementById('dayCount').textContent = dayCount;
 
     if (entries.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty">Nadie ha aparecido en presence/ todavía. En cuanto un jugador abra la app con el sistema de presencia activo, saldrá aquí.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">Nadie ha aparecido en presence/ todavía. En cuanto un jugador abra la app con el sistema de presencia activo, saldrá aquí.</td></tr>';
       return;
     }
 
@@ -298,6 +316,9 @@
       return (b[1]?.lastSeen || 0) - (a[1]?.lastSeen || 0);
     });
 
+    const zc = {}; entries.forEach(([uid, v]) => { if (!(v && v.lastSeen && (Date.now() - v.lastSeen) < DAY_MS)) return; const z = zoneOf((PLAYERS[uid] || {}).tz); if (z) zc[z] = (zc[z] || 0) + 1; });
+    const zEl = document.getElementById('zoneSummary');
+    if (zEl) zEl.innerHTML = Object.keys(zc).length ? '<b>Activos 24 h por zona:</b> ' + Object.entries(zc).sort((a, b) => b[1] - a[1]).map(([z, n]) => `${z} <b>${n}</b>`).join(' · ') : '<span style="color:#8b949e">Zonas horarias: llegan con la 2.4.0 (los jugadores irán apareciendo al actualizar).</span>';
     tbody.innerHTML = entries.slice(0, 200).map(([uid, v]) => {
       const online = isOnline(v);
       const screen = screenLabel(uid, v);
@@ -310,6 +331,7 @@
           <td class="uid">${uid}</td>
           <td class="screen"${screen.includes('CHAT') || screen.includes('Temporada') || screen.includes('temporada') || screen.includes('regalo') ? ' style="color:#3fb950;font-weight:700"' : ''}>${screen}</td>
           <td>${lv}</td>
+          <td>${zoneCell(pl)}</td>
           <td>${timeAgo(lastSeen)}</td>
         </tr>
       `;
@@ -402,6 +424,7 @@
     ["seasons_open", "📚 Abren Temporadas"], ["season_start", "▶️ Empiezan caso de temporada"], ["season_win", "🏆 Ganan caso de temporada"],
     ["season_complete", "🥇 Completan una temporada"], ["buy_season_tapped", "🛒 Pulsan comprar temporada"],
     ["news_try", "✨ «Probarlo» en novedades"], ["page_fold", "📑 Pliegan páginas"], ["up_to_clues", "↑ Botón «Pistas»"],
+    ["help_open", "❓ Abren Ayuda"], ["help_send", "📧 Te envían su caso"], ["contact_dev", "✉️ Contactan contigo"],
   ];
   const LS_FKEY = "okl_feat_prev_v1", LS_FFEED = "okl_feat_feed_v1";
   let lastFeat = null; try { lastFeat = JSON.parse(localStorage.getItem(LS_FKEY) || "null"); } catch (e) {}
