@@ -385,6 +385,7 @@
         BUY_KEYS.forEach(([k]) => { const n = +c[k] || 0; if (n) { totals[k] = (totals[k] || 0) + n; (byPlayer[k] = byPlayer[k] || {})[id] = { n, p }; } });
       });
       const news = [];
+      const stale = lastTotals && (!lastTotals.at || Date.now() - lastTotals.at > 15 * 60000);
       if (lastTotals) {
         BUY_KEYS.forEach(([k, label]) => {
           const d = (totals[k] || 0) - (lastTotals.t[k] || 0);
@@ -393,26 +394,32 @@
             let who = "";
             const prevBy = lastTotals.by[k] || {};
             Object.entries(byPlayer[k] || {}).forEach(([id, v]) => { if ((prevBy[id] || 0) < v.n) who = `${LN[v.p.lang] || v.p.lang || "?"} · v${(v.p.appVersion || "?").split(" ")[0]}`; });
-            news.push({ ts: Date.now(), label, d, who });
+            news.push({ ts: Date.now(), label, d, who, since: stale ? lastTotals.at || 0 : 0 });
           }
         });
       }
       const flat = {}; Object.entries(byPlayer).forEach(([k, m]) => { flat[k] = {}; Object.entries(m).forEach(([id, v]) => flat[k][id] = v.n); });
-      lastTotals = { t: totals, by: flat };
+      lastTotals = { t: totals, by: flat, at: Date.now() };
       localStorage.setItem(LS_KEY, JSON.stringify(lastTotals));
       if (news.length) {
         feed = [...news.reverse(), ...feed].slice(0, 30);
         localStorage.setItem(LS_FEED, JSON.stringify(feed));
         const txt = news.map(n => `${n.label}${n.d > 1 ? " ×" + n.d : ""}`).join(" · ");
-        const bar = document.getElementById('buyAlert'); bar.textContent = "🎉 ¡Nueva compra! " + txt; bar.style.display = 'block';
-        beep();
-        if (window.Notification && Notification.permission === "granted") new Notification("ONE KILLER LEFT: ¡nueva compra!", { body: txt });
+        const bar = document.getElementById('buyAlert');
+        if (stale) {
+          const desde = lastTotals.at ? new Date(lastTotals.at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : "tu última visita";
+          bar.textContent = "🛍️ Desde tu última visita (" + desde + "): " + txt; bar.style.display = 'block';
+        } else {
+          bar.textContent = "🎉 ¡Nueva compra! " + txt; bar.style.display = 'block';
+          beep();
+          if (window.Notification && Notification.permission === "granted") new Notification("ONE KILLER LEFT: ¡nueva compra!", { body: txt });
+        }
       }
       const hot = new Set(news.map(n => n.label));
       document.getElementById('buyGrid').innerHTML = BUY_KEYS.filter(([k]) => !k.startsWith("purchase_season_") || totals[k]).map(([k, label]) =>
         `<div class="buycard ${hot.has(label) ? "hot" : ""}"><div class="n">${totals[k] || 0}</div><div class="l">${label}</div></div>`).join('');
       document.getElementById('buyFeed').innerHTML = feed.length
-        ? feed.map(f => `<div><b>${new Date(f.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b> · ${f.label}${f.d > 1 ? " ×" + f.d : ""} <span style="color:#8b949e">${f.who ? "(" + f.who + ")" : ""}</span></div>`).join('')
+        ? feed.map(f => `<div><b>${new Date(f.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b> · ${f.label}${f.d > 1 ? " ×" + f.d : ""} <span style="color:#8b949e">${f.who ? "(" + f.who + ")" : ""}${f.since ? " · acumuladas desde el " + new Date(f.since).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : (f.since === undefined ? "" : "")}</span></div>`).join('')
         : '<div style="color:#8b949e">Aquí saldrán las compras nuevas que detecte esta página (hora aproximada: cuando la página lo ve).</div>';
     } catch (e) { showError('Error leyendo compras: ' + e.message); }
   }
