@@ -465,7 +465,7 @@
         const sp = p.current && p.current.level === 'temporada' ? ' · <b style="color:#3fb950">jugando temporada</b>' : '';
         return `<tr><td class="uid">${shortId(id)}</td><td>${LN[p.lang] || p.lang || "?"} · v${(p.appVersion || "?").split(" ")[0]}</td><td>${keys.filter(k => c[k]).map(k => (FEAT_KEYS.find(f => f[0] === k) || [k, k])[1].split(' ').slice(1).join(' ') + ': ' + c[k]).join(' · ')}${sp}</td><td>${timeAgo(p.lastSeen)}</td></tr>`;
       }).join('');
-      return `<h3 style="margin:18px 0 6px">${title} · ${ids.size} jugadores</h3>` + (rows ? `<table><thead><tr><th>Jugador</th><th>Idioma · versión</th><th>Qué ha hecho</th><th>Última vez</th></tr></thead><tbody>${rows}</tbody></table>` + (extra ? `<div style="color:#8b949e;margin-top:4px">… y ${extra} jugadores más (solo abrieron la pantalla)</div>` : '') : '<div style="color:#8b949e">Nadie todavía.</div>');
+      return `<h3 style="margin:18px 0 6px">${title} · ${ids.size} jugadores</h3>` + (rows ? `<table><thead><tr><th>Jugador</th><th>Idioma · versión</th><th>Qué ha hecho</th><th>Última vez</th></tr></thead><tbody>${rows}</tbody></table>` + (extra ? `<div style="color:#8b949e;margin-top:4px">… y ${extra} jugadores más</div>` : '') : '<div style="color:#8b949e">Nadie todavía.</div>');
     }).join('');
   }
   loadBuys();
