@@ -456,12 +456,16 @@
     const groups = [["💬 Chat y apodos", ["chat_open", "chat_send", "chat_quick", "nick_set"]], ["📚 Temporadas", ["seasons_open", "season_start", "season_win", "season_complete", "buy_season_tapped"]], ["🎁 Regalos", ["gift_open", "gift_received"]]];
     document.getElementById('featTables').innerHTML = groups.map(([title, keys]) => {
       const ids = new Set(); keys.forEach(k => Object.keys(by[k] || {}).forEach(id => ids.add(id)));
-      const rows = [...ids].sort((a, b) => ((all[b] || {}).lastSeen || 0) - ((all[a] || {}).lastSeen || 0)).slice(0, 40).map(id => {
+      const MAXR = 6;
+      const score = id => { const c = (all[id] || {}).counters || {}; return (c.season_start || c.chat_send || c.gift_received ? 1 : 0); };
+      const sorted = [...ids].sort((a, b) => (score(b) - score(a)) || (((all[b] || {}).lastSeen || 0) - ((all[a] || {}).lastSeen || 0)));
+      const extra = Math.max(0, sorted.length - MAXR);
+      const rows = sorted.slice(0, MAXR).map(id => {
         const p = all[id] || {}; const c = p.counters || {};
         const sp = p.current && p.current.level === 'temporada' ? ' · <b style="color:#3fb950">jugando temporada</b>' : '';
         return `<tr><td class="uid">${shortId(id)}</td><td>${LN[p.lang] || p.lang || "?"} · v${(p.appVersion || "?").split(" ")[0]}</td><td>${keys.filter(k => c[k]).map(k => (FEAT_KEYS.find(f => f[0] === k) || [k, k])[1].split(' ').slice(1).join(' ') + ': ' + c[k]).join(' · ')}${sp}</td><td>${timeAgo(p.lastSeen)}</td></tr>`;
       }).join('');
-      return `<h3 style="margin:18px 0 6px">${title} · ${ids.size} jugadores</h3>` + (rows ? `<table><thead><tr><th>Jugador</th><th>Idioma · versión</th><th>Qué ha hecho</th><th>Última vez</th></tr></thead><tbody>${rows}</tbody></table>` : '<div style="color:#8b949e">Nadie todavía.</div>');
+      return `<h3 style="margin:18px 0 6px">${title} · ${ids.size} jugadores</h3>` + (rows ? `<table><thead><tr><th>Jugador</th><th>Idioma · versión</th><th>Qué ha hecho</th><th>Última vez</th></tr></thead><tbody>${rows}</tbody></table>` + (extra ? `<div style="color:#8b949e;margin-top:4px">… y ${extra} jugadores más (solo abrieron la pantalla)</div>` : '') : '<div style="color:#8b949e">Nadie todavía.</div>');
     }).join('');
   }
   loadBuys();
