@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ONE KILLER LEFT · TV</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b0d12; color: #e8e6e1; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; padding: 2.2vw 2.6vw; gap: 1.6vw; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 1vw; }
+  .brand .logo { width: 3.6vw; height: 3.6vw; border-radius: 50%; border: .25vw solid #c0392b; color: #c0392b; display: grid; place-items: center; font: 700 2.2vw Georgia, serif; background: #f1e9d6; }
+  .brand h1 { font: 700 2.3vw Georgia, "Times New Roman", serif; letter-spacing: .12vw; }
+  .brand span { color: #8b949e; font-size: 1.1vw; display: block; letter-spacing: .05vw; }
+  .clock { text-align: right; }
+  .clock b { font-size: 3vw; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .clock span { display: block; color: #8b949e; font-size: 1.05vw; }
+  .live { display: inline-flex; align-items: center; gap: .5vw; color: #3fb950; font-size: 1.05vw; font-weight: 600; }
+  .dot { width: .8vw; height: .8vw; border-radius: 50%; background: #3fb950; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(63,185,80,.6); } 70% { box-shadow: 0 0 0 1vw rgba(63,185,80,0); } 100% { box-shadow: 0 0 0 0 rgba(63,185,80,0); } }
+
+  .kpis { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 1.4vw; }
+  .card { background: #141821; border: 1px solid #232a36; border-radius: 1.2vw; padding: 1.5vw 1.7vw; position: relative; overflow: hidden; }
+  .card .l { color: #9aa4b2; font-size: 1.25vw; font-weight: 500; }
+  .card .n { font-size: 6.2vw; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: .3vw; }
+  .card .s { color: #9aa4b2; font-size: 1.15vw; margin-top: .3vw; }
+  .card.hero { border-color: #2a5c36; background: linear-gradient(160deg, #13251a, #141821 70%); }
+  .card.hero .n { color: #3fb950; font-size: 7.4vw; }
+  .up { color: #3fb950; font-weight: 600; } .down { color: #f0883e; font-weight: 600; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 1.4vw; flex: 1; min-height: 0; }
+  .card h2 { font-size: 1.35vw; color: #9aa4b2; font-weight: 600; margin-bottom: 1vw; }
+  .bars { display: flex; flex-direction: column; gap: .85vw; }
+  .bar { display: grid; grid-template-columns: 11vw 1fr 3.2vw; align-items: center; gap: .8vw; font-size: 1.3vw; }
+  .bar .track { height: 1.5vw; background: #1d2330; border-radius: .75vw; overflow: hidden; }
+  .bar .fill { height: 100%; background: #4f8cff; border-radius: .75vw; transition: width .8s ease; }
+  .bar b { text-align: right; font-variant-numeric: tabular-nums; }
+  .buys { display: flex; flex-direction: column; gap: .7vw; }
+  .buy { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.4vw; padding-bottom: .6vw; border-bottom: 1px solid #222936; }
+  .buy:last-child { border-bottom: 0; }
+  .buy small { color: #8b949e; font-size: 1.05vw; }
+  .buy .t { color: #3fb950; font-weight: 600; font-variant-numeric: tabular-nums; margin-right: .8vw; }
+  .tot { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8vw; margin-bottom: 1.1vw; }
+  .tot div { background: #1a1f2a; border-radius: .8vw; padding: .7vw .9vw; }
+  .tot b { display: block; font-size: 2.6vw; font-variant-numeric: tabular-nums; }
+  .tot span { color: #9aa4b2; font-size: 1vw; }
+  .empty { color: #6e7681; font-size: 1.2vw; }
+
+  #celebrate { position: fixed; inset: 0; display: none; place-items: center; background: rgba(5,8,12,.82); z-index: 10; }
+  #celebrate .box { text-align: center; animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  #celebrate .big { font-size: 11vw; }
+  #celebrate .msg { font-size: 4.6vw; font-weight: 800; color: #ffd166; margin-top: 1vw; }
+  #celebrate .sub { font-size: 1.8vw; color: #c9d1d9; margin-top: .6vw; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .confetti { position: fixed; top: -3vh; width: .9vw; height: 1.6vw; border-radius: .2vw; z-index: 11; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  #err { position: fixed; bottom: 1vw; left: 1vw; color: #f85149; font-size: 1vw; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">1</div><div><h1>ONE KILLER LEFT</h1><span>PANEL EN DIRECTO</span></div></div>
+  <div class="clock"><b id="clock">--:--</b><span class="live"><i class="dot"></i> <span id="upd">conectando…</span></span></div>
+</header>
+
+<section class="kpis">
+  <div class="card hero"><div class="l">🟢 Jugando ahora</div><div class="n" id="online">–</div><div class="s" id="onlineSub">&nbsp;</div></div>
+  <div class="card"><div class="l">👥 Activos hoy</div><div class="n" id="active">–</div><div class="s" id="activeSub">&nbsp;</div></div>
+  <div class="card"><div class="l">✨ Nuevos hoy</div><div class="n" id="newp">–</div><div class="s" id="newSub">&nbsp;</div></div>
+  <div class="card"><div class="l">⭐ Premium vendidos</div><div class="n" id="prem">–</div><div class="s" id="premSub">&nbsp;</div></div>
+</section>
+
+<section class="row">
+  <div class="card"><h2>🎮 Qué están jugando ahora</h2><div class="bars" id="modes"></div></div>
+  <div class="card"><h2>🌍 Activos hoy por idioma</h2><div class="bars" id="langs"></div></div>
+  <div class="card"><h2>💰 Compras</h2>
+    <div class="tot"><div><b id="buysToday">–</b><span id="buysTodayL">hoy</span></div><div><b id="buysTotal">–</b><span>en total</span></div><div><b id="players">–</b><span>jugadores totales</span></div></div>
+    <div class="buys" id="buys"></div>
+  </div>
+</section>
+
+<div id="celebrate"><div class="box"><div class="big" id="cIcon">⭐</div><div class="msg" id="cMsg">¡Nueva compra!</div><div class="sub" id="cSub"></div></div></div>
+<div id="err"></div>
+
+<script>
+  firebase.initializeApp({
+    apiKey: "AIzaSyDYCEi67BP08O45pR1UcJEGDAynoD8L_Ik",
+    authDomain: "one-killer-left.firebaseapp.com",
+    databaseURL: "https://one-killer-left-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "one-killer-left",
+    appId: "1:716545445147:web:ad30a77452de4bc1ee97be"
+  });
+  const db = firebase.database();
+  const TEST_IDS = ["okl-mxssn6vy-xzzhqc6pwzo"];
+  const TZ = "Europe/Madrid";
+  const BUY_KEYS = [
+    ["purchase_premium", "⭐", "Premium"], ["purchase_season", "📚", "Temporada"], ["purchase_remove_ads", "🚫", "Quitar anuncios"],
+    ["purchase_discards", "🎟️", "Pack de descartes"], ["purchase_pack", "🎩", "Pack de avatar"], ["gift_bought", "🎁", "Regalo"],
+    ["purchase_second_chance", "🔁", "Segunda oportunidad"]
+  ];
+  const LN = { en: "🇺🇸 Inglés", es: "🇪🇸 Español", fr: "🇫🇷 Francés", de: "🇩🇪 Alemán", it: "🇮🇹 Italiano", pt: "🇧🇷 Portugués" };
+  const MODE = { temporada: "📚 Temporadas", diario: "📅 Caso del Día", carrera: "🪜 Carrera", facil: "🟢 Fácil", medio: "🟡 Medio", dificil: "🔴 Difícil", imposible: "♾️ Imposible", libre: "🔎 Caso libre", anonuevo: "🎆 Año Nuevo" };
+  const ONLINE_MS = 2 * 60 * 1000;
+
+  const dayOf = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: TZ });
+  const minOf = t => { const p = new Date(t).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).split(':'); return +p[0] * 60 + +p[1]; };
+  const hhmm = t => new Date(t).toLocaleTimeString('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+
+  function tick() { document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }); }
+  setInterval(tick, 1000); tick();
+
+  function bars(el, entries) {
+    const max = Math.max(1, ...entries.map(e => e[1]));
+    document.getElementById(el).innerHTML = entries.length
+      ? entries.map(([l, n]) => `<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:${Math.round(n / max * 100)}%"></div></div><b>${n}</b></div>`).join('')
+      : '<div class="empty">Nadie ahora mismo</div>';
+  }
+  function delta(a, b) { if (!b) return ''; const p = Math.round((a - b) / b * 100); return p >= 0 ? `<span class="up">▲ ${p}%</span>` : `<span class="down">▼ ${-p}%</span>`; }
+
+  let queue = [], showing = false;
+  function celebrate(items) {
+    queue.push(...items); if (showing) return;
+    const next = () => {
+      const it = queue.shift(); if (!it) { showing = false; document.getElementById('celebrate').style.display = 'none'; return; }
+      showing = true;
+      document.getElementById('cIcon').textContent = it.icon;
+      document.getElementById('cMsg').textContent = '¡Nueva compra! ' + it.name;
+      document.getElementById('cSub').textContent = it.who;
+      document.getElementById('celebrate').style.display = 'grid';
+      const cols = ['#ffd166', '#3fb950', '#4f8cff', '#f85149', '#d2a8ff'];
+      for (let i = 0; i < 70; i++) { const c = document.createElement('div'); c.className = 'confetti'; c.style.left = Math.random() * 100 + 'vw'; c.style.background = cols[i % cols.length]; c.style.animationDuration = (2.5 + Math.random() * 2.5) + 's'; c.style.animationDelay = Math.random() * .8 + 's'; document.body.appendChild(c); setTimeout(() => c.remove(), 6000); }
+      try { const a = new (window.AudioContext || window.webkitAudioContext)(); const o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); g.gain.value = .12; o.frequency.value = 880; o.start(); setTimeout(() => o.frequency.value = 1320, 160); setTimeout(() => { o.stop(); a.close(); }, 420); } catch (e) {}
+      setTimeout(next, 7000);
+    };
+    next();
+  }
+
+  async function load() {
+    try {
+      const all = (await db.ref('players').once('value')).val() || {};
+      const now = Date.now(), today = dayOf(now), yest = dayOf(now - 864e5), nowMin = minOf(now);
+      let online = 0, active = 0, nw = 0, nwY = 0, total = 0;
+      const modes = {}, langs = {}, totals = {}, by = {};
+      for (const [id, p] of Object.entries(all)) {
+        if (!p || TEST_IDS.includes(id)) continue;
+        total++;
+        const isOn = p.online && p.lastSeen && now - p.lastSeen < ONLINE_MS;
+        if (isOn) { online++; const m = MODE[(p.current || {}).level] || "🏠 En el menú"; modes[m] = (modes[m] || 0) + 1; }
+        if (p.lastSeen && dayOf(p.lastSeen) === today) { active++; const l = LN[p.lang] || "🌐 Otros"; langs[l] = (langs[l] || 0) + 1; }
+        if (p.firstSeen) { const d = dayOf(p.firstSeen); if (d === today) nw++; else if (d === yest && minOf(p.firstSeen) <= nowMin) nwY++; }
+        const c = p.counters || {};
+        BUY_KEYS.forEach(([k]) => { const n = +c[k] || 0; if (n) { totals[k] = (totals[k] || 0) + n; (by[k] = by[k] || {})[id] = n; } });
+      }
+      // compras de hoy: se comparan con la foto guardada al empezar el día
+      let base = ls('okltv_base');
+      if (!base || base.day !== today) { base = { day: today, at: now, t: totals }; ls('okltv_base', base); }
+      let prev = ls('okltv_prev');
+      let feed = ls('okltv_feed') || [];
+      const fresh = prev && now - prev.at < 15 * 60000;
+      const news = [];
+      if (prev) BUY_KEYS.forEach(([k, icon, name]) => {
+        Object.entries(by[k] || {}).forEach(([id, n]) => {
+          const inc = n - ((prev.by[k] || {})[id] || 0);
+          const p = all[id] || {};
+          const tz = p.tz ? ' · ' + String(p.tz).split('/').pop().replace(/_/g, ' ') : '';
+          for (let i = 0; i < inc; i++) news.push({ ts: fresh ? now : Math.min(now, p.lastSeen || now), approx: !fresh, icon, name, who: (LN[p.lang] || '🌐') + tz });
+        });
+      });
+      ls('okltv_prev', { at: now, by });
+      if (news.length) { feed = [...news, ...feed].sort((a, b) => b.ts - a.ts).slice(0, 30); ls('okltv_feed', feed); if (fresh) celebrate(news); }
+
+      const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+      const buysToday = sum(totals) - sum(base.t);
+      document.getElementById('online').textContent = online;
+      document.getElementById('onlineSub').textContent = online === 1 ? 'detective investigando' : 'detectives investigando';
+      document.getElementById('active').textContent = active;
+      document.getElementById('activeSub').textContent = 'desde las 00:00 (hora de España)';
+      document.getElementById('newp').textContent = nw;
+      document.getElementById('newSub').innerHTML = `ayer a esta hora: ${nwY} ${delta(nw, nwY)}`;
+      document.getElementById('prem').textContent = totals.purchase_premium || 0;
+      document.getElementById('premSub').textContent = 'jugadores reales';
+      document.getElementById('buysToday').textContent = Math.max(0, buysToday);
+      document.getElementById('buysTodayL').textContent = minOf(base.at) > 5 && dayOf(base.at) === today ? `hoy (desde las ${hhmm(base.at)})` : 'hoy';
+      document.getElementById('buysTotal').textContent = sum(totals);
+      document.getElementById('players').textContent = total.toLocaleString('es-ES');
+      bars('modes', Object.entries(modes).sort((a, b) => b[1] - a[1]).slice(0, 6));
+      bars('langs', Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 6));
+      document.getElementById('buys').innerHTML = feed.length
+        ? feed.slice(0, 5).map(f => `<div class="buy"><span><span class="t">${f.approx ? '≈' : ''}${hhmm(f.ts)}</span>${f.icon} ${f.name}</span><small>${f.who}</small></div>`).join('')
+        : '<div class="empty">Las compras nuevas aparecerán aquí</div>';
+      document.getElementById('upd').textContent = 'EN DIRECTO · ' + hhmm(now);
+      document.getElementById('err').textContent = '';
+    } catch (e) { document.getElementById('err').textContent = 'Sin conexión: ' + e.message; }
+  }
+  load(); setInterval(load, 30000);
+  // recarga la página cada 6 h por si la tele la deja colgada
+  setTimeout(() => location.reload(), 6 * 3600e3);
+  // pantalla completa al tocar
+  document.body.addEventListener('click', () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); });
+</script>
+</body>
+</html>
