@@ -390,11 +390,16 @@
         BUY_KEYS.forEach(([k, label]) => {
           const d = (totals[k] || 0) - (lastTotals.t[k] || 0);
           if (d > 0) {
-            // quién: el jugador cuyo contador ha subido
-            let who = "";
+            // una línea por compra y por jugador
             const prevBy = lastTotals.by[k] || {};
-            Object.entries(byPlayer[k] || {}).forEach(([id, v]) => { if ((prevBy[id] || 0) < v.n) who = `${LN[v.p.lang] || v.p.lang || "?"} · v${(v.p.appVersion || "?").split(" ")[0]}`; });
-            news.push({ ts: Date.now(), label, d, who, since: stale ? lastTotals.at || 0 : 0 });
+            Object.entries(byPlayer[k] || {}).forEach(([id, v]) => {
+              const inc = v.n - (prevBy[id] || 0);
+              for (let i = 0; i < inc; i++) {
+                const when = stale ? Math.min(Date.now(), v.p.lastSeen || Date.now()) : Date.now();
+                const tz = v.p.tz ? " · " + String(v.p.tz).split('/').pop().replace(/_/g, ' ') : "";
+                news.push({ ts: when, approx: stale, label, d: 1, who: `${LN[v.p.lang] || v.p.lang || "?"} · v${(v.p.appVersion || "?").split(" ")[0]}${tz}` });
+              }
+            });
           }
         });
       }
@@ -402,9 +407,9 @@
       lastTotals = { t: totals, by: flat, at: Date.now() };
       localStorage.setItem(LS_KEY, JSON.stringify(lastTotals));
       if (news.length) {
-        feed = [...news.reverse(), ...feed].slice(0, 30);
+        feed = [...news, ...feed].sort((x, y) => y.ts - x.ts).slice(0, 60);
         localStorage.setItem(LS_FEED, JSON.stringify(feed));
-        const txt = news.map(n => `${n.label}${n.d > 1 ? " ×" + n.d : ""}`).join(" · ");
+        const cnt = {}; news.forEach(n => cnt[n.label] = (cnt[n.label] || 0) + 1); const txt = Object.entries(cnt).map(([l, n]) => `${l}${n > 1 ? " ×" + n : ""}`).join(" · ");
         const bar = document.getElementById('buyAlert');
         if (stale) {
           const desde = lastTotals.at ? new Date(lastTotals.at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : "tu última visita";
@@ -419,7 +424,7 @@
       document.getElementById('buyGrid').innerHTML = BUY_KEYS.filter(([k]) => !k.startsWith("purchase_season_") || totals[k]).map(([k, label]) =>
         `<div class="buycard ${hot.has(label) ? "hot" : ""}"><div class="n">${totals[k] || 0}</div><div class="l">${label}</div></div>`).join('');
       document.getElementById('buyFeed').innerHTML = feed.length
-        ? feed.map(f => `<div><b>${new Date(f.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b> · ${f.label}${f.d > 1 ? " ×" + f.d : ""} <span style="color:#8b949e">${f.who ? "(" + f.who + ")" : ""}${f.since ? " · acumuladas desde el " + new Date(f.since).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : (f.since === undefined ? "" : "")}</span></div>`).join('')
+        ? feed.map(f => `<div><b>${f.approx ? "≈ " : ""}${new Date(f.ts).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b> · ${f.label}${f.d > 1 ? " ×" + f.d : ""} <span style="color:#8b949e">${f.who ? "(" + f.who + ")" : ""}</span></div>`).join('') + '<div style="color:#8b949e;margin-top:6px;font-size:12px">≈ = hora aproximada (la compra se hizo con el panel cerrado; es la última vez que ese jugador estuvo conectado).</div>'
         : '<div style="color:#8b949e">Aquí saldrán las compras nuevas que detecte esta página (hora aproximada: cuando la página lo ve).</div>';
     } catch (e) { showError('Error leyendo compras: ' + e.message); }
   }
