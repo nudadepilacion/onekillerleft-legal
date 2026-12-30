@@ -141,19 +141,24 @@
 
   async function load() {
     try {
-      const all = (await db.ref('players').once('value')).val() || {};
+      const [all, pres] = await Promise.all([db.ref('players').once('value').then(x => x.val() || {}), db.ref('presence').once('value').then(x => x.val() || {})]);
       const now = Date.now(), today = dayOf(now), yest = dayOf(now - 864e5), nowMin = minOf(now);
       let online = 0, active = 0, nw = 0, nwY = 0, total = 0;
       const modes = {}, langs = {}, totals = {}, by = {};
       for (const [id, p] of Object.entries(all)) {
         if (!p || TEST_IDS.includes(id)) continue;
         total++;
-        const isOn = p.online && p.lastSeen && now - p.lastSeen < ONLINE_MS;
-        if (isOn) { online++; const m = MODE[(p.current || {}).level] || "🏠 En el menú"; modes[m] = (modes[m] || 0) + 1; }
         if (p.lastSeen && dayOf(p.lastSeen) === today) { active++; const l = LN[p.lang] || "🌐 Otros"; langs[l] = (langs[l] || 0) + 1; }
         if (p.firstSeen) { const d = dayOf(p.firstSeen); if (d === today) nw++; else if (d === yest && minOf(p.firstSeen) <= nowMin) nwY++; }
         const c = p.counters || {};
         BUY_KEYS.forEach(([k]) => { const n = +c[k] || 0; if (n) { totals[k] = (totals[k] || 0) + n; (by[k] = by[k] || {})[id] = n; } });
+      }
+      for (const [id, v] of Object.entries(pres)) {
+        if (TEST_IDS.includes(id) || !v || !v.online || !v.lastSeen || now - v.lastSeen >= ONLINE_MS) continue;
+        online++;
+        const playing = /^case_/.test(v.screen || '');
+        const m = playing ? (MODE[((all[id] || {}).current || {}).level] || "🔎 Caso") : "🏠 En el menú";
+        modes[m] = (modes[m] || 0) + 1;
       }
       // compras de hoy: se comparan con la foto guardada al empezar el día
       let base = ls('okltv_base');
