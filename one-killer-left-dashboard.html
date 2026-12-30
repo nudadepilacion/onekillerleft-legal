@@ -349,7 +349,8 @@
   }, 15000);
 
   // ---------- COMPRAS (contadores de players/, sin los móviles de prueba) ----------
-  const TEST_IDS = ["okl-mxssn6vy-xzzhqc6pwzo"]; // Ricard (TestFlight)
+  const TEST_IDS = ["okl-mxssn6vy-xzzhqc6pwzo", "okl-mty68kky-qxuhwo8e9dk"]; // Ricard (TestFlight + su iPhone)
+  const GIFT_IDS = ["okl-my95fl3i-l59cfe8pogd"]; // Premium regalado con código (Nicole): no cuenta como compra // Ricard (TestFlight)
   const BUY_KEYS = [
     ["purchase_season", "📚 Temporadas"],
     ["purchase_season_mansion", "🏰 Mansión Blackwood"],
@@ -380,7 +381,7 @@
       PLAYERS = all; renderFeatures(all);
       const totals = {}; const byPlayer = {};
       Object.entries(all).forEach(([id, p]) => {
-        if (TEST_IDS.includes(id)) return;
+        if (TEST_IDS.includes(id) || GIFT_IDS.includes(id)) return;
         const c = p.counters || {};
         BUY_KEYS.forEach(([k]) => { const n = +c[k] || 0; if (n) { totals[k] = (totals[k] || 0) + n; (byPlayer[k] = byPlayer[k] || {})[id] = { n, p }; } });
       });

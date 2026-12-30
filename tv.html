@@ -94,7 +94,8 @@
     appId: "1:716545445147:web:ad30a77452de4bc1ee97be"
   });
   const db = firebase.database();
-  const TEST_IDS = ["okl-mxssn6vy-xzzhqc6pwzo"];
+  const TEST_IDS = ["okl-mxssn6vy-xzzhqc6pwzo", "okl-mty68kky-qxuhwo8e9dk"]; // Ricard (TestFlight + su iPhone)
+  const GIFT_IDS = ["okl-my95fl3i-l59cfe8pogd"]; // Premium regalado con código (Nicole): no cuenta como compra
   const TZ = "Europe/Madrid";
   const BUY_KEYS = [
     ["purchase_premium", "⭐", "Premium"], ["purchase_season", "📚", "Temporada"], ["purchase_remove_ads", "🚫", "Quitar anuncios"],
@@ -150,7 +151,7 @@
         total++;
         if (p.lastSeen && dayOf(p.lastSeen) === today) { active++; const l = LN[p.lang] || "🌐 Otros"; langs[l] = (langs[l] || 0) + 1; }
         if (p.firstSeen) { const d = dayOf(p.firstSeen); if (d === today) nw++; else if (d === yest && minOf(p.firstSeen) <= nowMin) nwY++; }
-        const c = p.counters || {};
+        const c = GIFT_IDS.includes(id) ? {} : (p.counters || {});
         BUY_KEYS.forEach(([k]) => { const n = +c[k] || 0; if (n) { totals[k] = (totals[k] || 0) + n; (by[k] = by[k] || {})[id] = n; } });
       }
       for (const [id, v] of Object.entries(pres)) {
