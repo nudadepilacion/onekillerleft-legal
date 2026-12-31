@@ -183,6 +183,9 @@
   <div class="sub">Sin contar tus compras de prueba. Se actualiza cada minuto. Si alguien compra algo con esta página abierta, sale un aviso verde (y una notificación si la activas). <button class="btnn" id="notifBtn">🔔 Activar notificaciones</button></div>
   <div class="buygrid" id="buyGrid"></div>
   <div class="feed" id="buyFeed"></div>
+  <h2 style="margin-top:18px">🛒 Quién ha comprado <span id="buyersCount" style="color:#8b949e;font-weight:400"></span></h2>
+  <div class="sub">Cada jugador que tiene alguna compra, con lo que ha comprado. 🟢 = jugando ahora mismo. 🎁 = Premium regalado con código.</div>
+  <div id="buyersBox"></div>
 </div>
 
 <div class="buys">
@@ -338,7 +341,9 @@
     }).join('');
   }
 
+  let PRES = {};
   presenceRef.on('value', (snapshot) => {
+    PRES = snapshot.val() || {};
     render(snapshot.val());
   }, (err) => {
     showError('Error leyendo la base de datos: ' + err.message + '. Revisa que las reglas de Realtime Database permiten ".read": true en presence/.');
@@ -374,11 +379,35 @@
 
   function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); const o = a.createOscillator(); const g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); setTimeout(() => { o.frequency.value = 1320; }, 150); setTimeout(() => { o.stop(); a.close(); }, 350); } catch (e) {} }
 
+
+  const ITEM_ES = { purchase_premium: "⭐ Premium", purchase_remove_ads: "🚫 Quitar anuncios", purchase_discards30: "🎟️ 30 descartes", purchase_discards80: "🎟️ 80 descartes", purchase_pack: "🎩 Pack de avatar", gift_bought: "🎁 Regalo", purchase_second_chance: "🔁 Segunda oportunidad" };
+  function renderBuyers(all) {
+    const rows = [];
+    Object.entries(all).forEach(([id, p]) => {
+      if (!p || TEST_IDS.includes(id)) return;
+      const c = p.counters || {}; const items = [];
+      Object.entries(c).forEach(([k, n]) => {
+        if (!n) return;
+        if (ITEM_ES[k]) items.push(ITEM_ES[k] + (n > 1 ? " ×" + n : ""));
+        else if (/^purchase_season_/.test(k)) items.push("📚 Temporada " + k.replace("purchase_season_", "") + (n > 1 ? " ×" + n : ""));
+        else if (/^purchase_pack_/.test(k)) items.push("🎩 " + k.replace("purchase_pack_", ""));
+      });
+      const otherDisc = (+c.purchase_discards || 0) - (+c.purchase_discards30 || 0) - (+c.purchase_discards80 || 0);
+      if (otherDisc > 0) items.push("🎟️ Pack descartes" + (otherDisc > 1 ? " ×" + otherDisc : ""));
+      if (!items.length) return;
+      const gift = GIFT_IDS.includes(id);
+      const on = isOnline(PRES[id]);
+      rows.push({ id, p, items, gift, on });
+    });
+    rows.sort((a, b) => (b.on - a.on) || ((b.p.lastSeen || 0) - (a.p.lastSeen || 0)));
+    document.getElementById('buyersCount').textContent = '· ' + rows.filter(r => !r.gift).length + ' compradores' + (rows.some(r => r.gift) ? ' + ' + rows.filter(r => r.gift).length + ' regalos' : '');
+    document.getElementById('buyersBox').innerHTML = rows.length ? `<table><thead><tr><th></th><th>Jugador</th><th>Ha comprado</th><th>Idioma · versión</th><th>Zona · hora allí</th><th>Última vez</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.on ? '🟢' : ''}${r.gift ? '🎁' : ''}</td><td style="font-family:monospace;color:#8b949e">${r.id.slice(4, 12)}</td><td>${r.items.join('<br>')}</td><td>${LN[r.p.lang] || r.p.lang || '—'} · v${String(r.p.appVersion || '?').split(' ')[0]}</td><td>${zoneCell(r.p)}</td><td>${r.on ? '<b style="color:#3fb950">ahora</b>' : timeAgo(r.p.lastSeen)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Todavía no hay compras.</div>';
+  }
   async function loadBuys() {
     try {
       const snap = await db.ref('players').once('value');
       const all = snap.val() || {};
-      PLAYERS = all; renderFeatures(all);
+      PLAYERS = all; renderFeatures(all); renderBuyers(all);
       const totals = {}; const byPlayer = {};
       Object.entries(all).forEach(([id, p]) => {
         if (TEST_IDS.includes(id) || GIFT_IDS.includes(id)) return;
