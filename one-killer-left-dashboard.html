@@ -331,7 +331,7 @@
       return `
         <tr>
           <td><span class="badge ${online ? 'online' : 'offline'}">${online ? '● En línea' : '○ Desconectado'}</span></td>
-          <td class="uid">${uid}</td>
+          <td class="uid">${uid}${(() => { if (TEST_IDS.includes(uid)) return ''; const it = buyItems(pl); return it.length ? `<div style="margin-top:4px;color:#e3b341;font-family:-apple-system,Segoe UI,sans-serif;font-weight:600;font-size:12px">${GIFT_IDS.includes(uid) ? '🎁 ' : ''}${it.join(' · ')}</div>` : ''; })()}</td>
           <td class="screen"${screen.includes('CHAT') || screen.includes('Temporada') || screen.includes('temporada') || screen.includes('regalo') ? ' style="color:#3fb950;font-weight:700"' : ''}>${screen}</td>
           <td>${lv}</td>
           <td>${zoneCell(pl)}</td>
@@ -381,19 +381,23 @@
 
 
   const ITEM_ES = { purchase_premium: "⭐ Premium", purchase_remove_ads: "🚫 Quitar anuncios", purchase_discards30: "🎟️ 30 descartes", purchase_discards80: "🎟️ 80 descartes", purchase_pack: "🎩 Pack de avatar", gift_bought: "🎁 Regalo", purchase_second_chance: "🔁 Segunda oportunidad" };
+  function buyItems(p) {
+    const c = (p && p.counters) || {}; const items = [];
+    Object.entries(c).forEach(([k, n]) => {
+      if (!n) return;
+      if (ITEM_ES[k]) items.push(ITEM_ES[k] + (n > 1 ? " ×" + n : ""));
+      else if (/^purchase_season_/.test(k)) items.push("📚 Temporada " + k.replace("purchase_season_", "") + (n > 1 ? " ×" + n : ""));
+      else if (/^purchase_pack_/.test(k)) items.push("🎩 " + k.replace("purchase_pack_", ""));
+    });
+    const otherDisc = (+c.purchase_discards || 0) - (+c.purchase_discards30 || 0) - (+c.purchase_discards80 || 0);
+    if (otherDisc > 0) items.push("🎟️ Pack descartes" + (otherDisc > 1 ? " ×" + otherDisc : ""));
+    return items;
+  }
   function renderBuyers(all) {
     const rows = [];
     Object.entries(all).forEach(([id, p]) => {
       if (!p || TEST_IDS.includes(id)) return;
-      const c = p.counters || {}; const items = [];
-      Object.entries(c).forEach(([k, n]) => {
-        if (!n) return;
-        if (ITEM_ES[k]) items.push(ITEM_ES[k] + (n > 1 ? " ×" + n : ""));
-        else if (/^purchase_season_/.test(k)) items.push("📚 Temporada " + k.replace("purchase_season_", "") + (n > 1 ? " ×" + n : ""));
-        else if (/^purchase_pack_/.test(k)) items.push("🎩 " + k.replace("purchase_pack_", ""));
-      });
-      const otherDisc = (+c.purchase_discards || 0) - (+c.purchase_discards30 || 0) - (+c.purchase_discards80 || 0);
-      if (otherDisc > 0) items.push("🎟️ Pack descartes" + (otherDisc > 1 ? " ×" + otherDisc : ""));
+      const items = buyItems(p);
       if (!items.length) return;
       const gift = GIFT_IDS.includes(id);
       const on = isOnline(PRES[id]);
