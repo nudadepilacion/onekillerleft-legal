@@ -183,9 +183,6 @@
   <div class="sub">Sin contar tus compras de prueba. Se actualiza cada minuto. Si alguien compra algo con esta página abierta, sale un aviso verde (y una notificación si la activas). <button class="btnn" id="notifBtn">🔔 Activar notificaciones</button></div>
   <div class="buygrid" id="buyGrid"></div>
   <div class="feed" id="buyFeed"></div>
-  <h2 style="margin-top:18px">🛒 Quién ha comprado <span id="buyersCount" style="color:#8b949e;font-weight:400"></span></h2>
-  <div class="sub">Cada jugador que tiene alguna compra, con lo que ha comprado. 🟢 = jugando ahora mismo. 🎁 = Premium regalado con código.</div>
-  <div id="buyersBox"></div>
 </div>
 
 <div class="buys">
@@ -411,7 +408,7 @@
     try {
       const snap = await db.ref('players').once('value');
       const all = snap.val() || {};
-      PLAYERS = all; renderFeatures(all); renderBuyers(all);
+      PLAYERS = all; renderFeatures(all);
       const totals = {}; const byPlayer = {};
       Object.entries(all).forEach(([id, p]) => {
         if (TEST_IDS.includes(id) || GIFT_IDS.includes(id)) return;
